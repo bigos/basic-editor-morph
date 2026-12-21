@@ -58,7 +58,7 @@
 - [x] Create and present the GTK4 window; bind Cairo drawing and resize handling
 - [x] Wire keyboard, mouse, and scroll controllers into =editor-handle-*=
 - [x] Replace clipboard and dialog stubs with async GTK4 implementations
-- [ ] Verify resize, title sync, dialogs, clipboard, and quit in a live GTK4 window (initial draw/open verified with =~/.bashrc=)
+- [x] Verify resize, title sync, dialogs, clipboard, and quit in a live GTK4 window (initial draw/open verified with =~/.bashrc=)
 
 ** Follow-Up Polish
 - [ ] Guard =%save-buffer-to-host= so =buffer-file-path= and =buffer-modified-p= only update after =%write-file-utf8= succeeds
