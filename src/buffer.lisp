@@ -13,9 +13,108 @@
    (redo-stack :std '() :accessor buffer-redo-stack)
    (max-undo :std *default-max-undo-history* :type integer :accessor buffer-max-undo)))
 
+;;; --- Sycamore rope compatibility helpers ---
+
+(defun %sycamore-fn (&rest names)
+  (loop for name in names
+        for sym = (find-symbol name :sycamore)
+        when (and sym (fboundp sym))
+          return sym))
+
+(defparameter *rope-length-fn*
+  (%sycamore-fn "ROPE-LENGTH" "ROPE-SIZE" "LENGTH"))
+
+(defparameter *rope-subseq-fn*
+  (%sycamore-fn "ROPE-SUBSEQ" "ROPE-SUBSTRING" "SUBSEQ"))
+
+(defparameter *rope-concat-fn*
+  (%sycamore-fn "ROPE-CONCAT" "ROPE-APPEND" "CONCAT"))
+
+(defun %ensure-rope (value)
+  (cond
+    ((typep value 'sy:rope) value)
+    ((stringp value) (sy:rope value))
+    (t (sy:rope ""))))
+
+(defun %rope-length (rope)
+  (let ((r (%ensure-rope rope)))
+    (if *rope-length-fn*
+        (handler-case (funcall *rope-length-fn* r)
+          (error () (length (sy:rope-string r))))
+        (length (sy:rope-string r)))))
+
+(defun %rope-subseq (rope start end)
+  (let* ((r (%ensure-rope rope))
+         (len (%rope-length r))
+         (s (max 0 (min start len)))
+         (e (max s (min end len))))
+    (cond
+      ((>= s e) (sy:rope ""))
+      (*rope-subseq-fn*
+       (handler-case
+           (let ((sub (funcall *rope-subseq-fn* r s e)))
+             (%ensure-rope sub))
+         (error ()
+           (sy:rope (subseq (sy:rope-string r) s e)))))
+      (t
+       (sy:rope (subseq (sy:rope-string r) s e))))))
+
+(defun %rope-concat-two (left right)
+  (let ((l (%ensure-rope left))
+        (r (%ensure-rope right)))
+    (cond
+      ((zerop (%rope-length l)) r)
+      ((zerop (%rope-length r)) l)
+      (*rope-concat-fn*
+       (handler-case
+           (%ensure-rope (funcall *rope-concat-fn* l r))
+         (error ()
+           (sy:rope (concatenate 'string
+                                 (sy:rope-string l)
+                                 (sy:rope-string r))))))
+      (t
+       (sy:rope (concatenate 'string
+                             (sy:rope-string l)
+                             (sy:rope-string r)))))))
+
+(defun %rope-concat (&rest ropes)
+  (cond
+    ((null ropes) (sy:rope ""))
+    ((null (rest ropes)) (%ensure-rope (first ropes)))
+    (t (reduce #'%rope-concat-two ropes))))
+
+(defun %rope-splice (rope start end insert-str)
+  (let* ((r (%ensure-rope rope))
+         (len (%rope-length r))
+         (s (max 0 (min start len)))
+         (e (max s (min end len)))
+         (prefix (%rope-subseq r 0 s))
+         (suffix (%rope-subseq r e len))
+         (middle (sy:rope (or insert-str ""))))
+    (%rope-concat prefix middle suffix)))
+
+(defun %normalize-newlines (str)
+  "Normalize CRLF and CR line endings to LF."
+  (with-output-to-string (out)
+    (loop with i = 0
+          with n = (length str)
+          while (< i n)
+          for ch = (char str i)
+          do (cond
+               ((char= ch #\Return)
+                (write-char #\Newline out)
+                (if (and (< (1+ i) n) (char= (char str (1+ i)) #\Newline))
+                    (incf i 2)
+                    (incf i)))
+               (t
+                (write-char ch out)
+                (incf i))))))
+
+;;; --- Buffer operations ---
+
 (defun make-editor-buffer (&key (text "") file-path (max-undo *default-max-undo-history*))
   (let ((buf (make-instance 'editor-buffer
-                            :rope (sy:rope (if (stringp text) text ""))
+                            :rope (sy:rope (if (stringp text) (%normalize-newlines text) ""))
                             :cursor-pos 0
                             :file-path file-path
                             :max-undo (max 1 max-undo))))
@@ -23,7 +122,7 @@
     buf))
 
 (defun buffer-string (buffer)
-  (sy:rope-string (buffer-rope buffer)))
+  (sy:rope-string (%ensure-rope (buffer-rope buffer))))
 
 (defun buffer-length (buffer)
   (%rope-length (buffer-rope buffer)))
@@ -32,28 +131,29 @@
   (max 0 (min (or pos 0) (buffer-length buffer))))
 
 (defun %snapshot-buffer (buffer)
-  (list :text (buffer-string buffer)
+  (list :rope (%ensure-rope (buffer-rope buffer))
         :cursor-pos (buffer-cursor-pos buffer)
         :goal-col (buffer-goal-col buffer)
         :selection-anchor (buffer-selection-anchor buffer)
         :modified-p (buffer-modified-p buffer)))
 
 (defun %push-undo (buffer)
-  (let ((entry (%snapshot-buffer buffer))
-        (stack (cons (%snapshot-buffer buffer) (buffer-undo-stack buffer)))
-        (limit (buffer-max-undo buffer)))
-    (declare (ignore entry))
+  (let* ((stack (cons (%snapshot-buffer buffer) (buffer-undo-stack buffer)))
+         (limit (max 1 (buffer-max-undo buffer))))
     (when (> (length stack) limit)
       (setf stack (subseq stack 0 limit)))
     (setf (buffer-undo-stack buffer) stack
           (buffer-redo-stack buffer) '())))
 
 (defun %restore-snapshot (buffer snap)
-  (let* ((str (or (getf snap :text) ""))
-         (len (length str))
+  (let* ((rope (cond
+                 ((getf snap :rope) (%ensure-rope (getf snap :rope)))
+                 ((getf snap :text) (sy:rope (getf snap :text)))
+                 (t (sy:rope ""))))
+         (len (%rope-length rope))
          (pos (max 0 (min (or (getf snap :cursor-pos) 0) len)))
          (anchor (getf snap :selection-anchor)))
-    (setf (buffer-rope buffer) (sy:rope str)
+    (setf (buffer-rope buffer) rope
           (buffer-cursor-pos buffer) pos
           (buffer-goal-col buffer) (getf snap :goal-col)
           (buffer-selection-anchor buffer) (and anchor (max 0 (min anchor len)))
@@ -82,10 +182,10 @@
 (defun buffer-selected-text (buffer)
   (multiple-value-bind (start end) (buffer-selection-range buffer)
     (when start
-      (subseq (buffer-string buffer) start end))))
+      (sy:rope-string (%rope-subseq (buffer-rope buffer) start end)))))
 
 (defun %splice-buffer (buffer start end insert-str &key (record-undo-p t))
-  (let* ((rope (buffer-rope buffer))
+  (let* ((rope (%ensure-rope (buffer-rope buffer)))
          (len (%rope-length rope))
          (s (max 0 (min start len)))
          (e (max s (min end len)))
@@ -102,7 +202,7 @@
       t)))
 
 (defun buffer-set-text (buffer text &key file-path (mark-modified-p nil))
-  (let ((str (if (stringp text) text "")))
+  (let ((str (if (stringp text) (%normalize-newlines text) "")))
     (setf (buffer-rope buffer) (sy:rope str)
           (buffer-cursor-pos buffer) 0
           (buffer-goal-col buffer) nil
@@ -119,34 +219,15 @@
 
 (defun buffer-insert (buffer text)
   (when (and (stringp text) (plusp (length text)))
-    (let ((normalized (cl-ppcre-free-newlines text)))
+    (let ((normalized (%normalize-newlines text)))
       (multiple-value-bind (sel-s sel-e) (buffer-selection-range buffer)
         (if sel-s
             (%splice-buffer buffer sel-s sel-e normalized)
             (let ((pos (%clamp-pos buffer (buffer-cursor-pos buffer))))
               (%splice-buffer buffer pos pos normalized)))))))
 
-(defun cl-ppcre-free-newlines (str)
-  "Normalize CRLF and CR line endings to LF."
-  (with-output-to-string (out)
-    (loop with i = 0
-          with n = (length str)
-          while (< i n)
-          for ch = (char str i)
-          do (cond
-               ((char= ch #\Return)
-                (write-char #\Newline out)
-                (if (and (< (1+ i) n) (char= (char str (1+ i)) #\Newline))
-                    (incf i 2)
-                    (incf i)))
-               (t
-                (write-char ch out)
-                (incf i))))))
-
 (defun buffer-delete-range (buffer start end)
-  (multiple-value-bind (sel-s sel-e) (buffer-selection-range buffer)
-    (declare (ignore sel-s sel-e))
-    (%splice-buffer buffer start end "")))
+  (%splice-buffer buffer start end ""))
 
 (defun buffer-delete-backward (buffer)
   (multiple-value-bind (sel-s sel-e) (buffer-selection-range buffer)
@@ -183,46 +264,3 @@
       (push (%snapshot-buffer buffer) (buffer-undo-stack buffer))
       (%restore-snapshot buffer next)
       t)))
-
-(defun %rope-length (rope)
-  (let ((fn (find-symbol "ROPE-LENGTH" :sycamore)))
-    (if (and fn (fboundp fn))
-        (funcall fn rope)
-        (length (sy:rope-string rope)))))
-
-(defun %rope-subseq (rope start end)
-  (let* ((len (%rope-length rope))
-         (s (max 0 (min start len)))
-         (e (max s (min end len)))
-         (sub-fn (or (find-symbol "ROPE-SUBSEQ" :sycamore)
-                     (find-symbol "ROPE-SUBSTRING" :sycamore))))
-    (cond
-      ((>= s e) (sy:rope ""))
-      ((and sub-fn (fboundp sub-fn))
-       (handler-case (funcall sub-fn rope s e)
-         (error () (sy:rope (subseq (sy:rope-string rope) s e)))))
-      (t (sy:rope (subseq (sy:rope-string rope) s e))))))
-
-(defun %rope-concat (&rest ropes)
-  (let ((cat-fn (or (find-symbol "ROPE-CONCAT" :sycamore)
-                    (find-symbol "ROPE-APPEND" :sycamore))))
-    (cond
-      ((null ropes) (sy:rope ""))
-      ((= (length ropes) 1) (first ropes))
-      ((and cat-fn (fboundp cat-fn))
-       (handler-case (reduce cat-fn ropes)
-         (error ()
-           (sy:rope (apply #'concatenate 'string
-                           (mapcar #'sy:rope-string ropes))))))
-      (t
-       (sy:rope (apply #'concatenate 'string
-                       (mapcar #'sy:rope-string ropes)))))))
-
-(defun %rope-splice (rope start end insert-str)
-  (let* ((len (%rope-length rope))
-         (s (max 0 (min start len)))
-         (e (max s (min end len)))
-         (prefix (%rope-subseq rope 0 s))
-         (suffix (%rope-subseq rope e len))
-         (middle (sy:rope (or insert-str ""))))
-    (%rope-concat prefix middle suffix)))
