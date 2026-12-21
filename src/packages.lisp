@@ -121,4 +121,4 @@
 
    ;; Rendering
    #:render-editor-content
-   #:editor-snapshot-png))[cite: 6]
+   #:editor-snapshot-png))
