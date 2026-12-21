@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p build
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mkdir -p "$ROOT_DIR/build"
+
 sbcl --non-interactive \
      --eval '(require :asdf)' \
+     --eval "(push #P\"$ROOT_DIR/\" asdf:*central-registry*)" \
      --eval '(asdf:load-system "basic-editor-morph/app")' \
      --eval '(asdf:make "basic-editor-morph/app")'

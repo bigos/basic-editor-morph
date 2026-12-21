@@ -5,7 +5,11 @@
                     (#:sy #:sycamore))
   (:import-from #:defclass-std #:defclass/std)
   (:export
+
+   ;; Standalone app entry point
+   #:make-standalone-host-ops
    #:main
+
    ;; Host protocol
    #:editor-host-ops
    #:make-editor-host-ops

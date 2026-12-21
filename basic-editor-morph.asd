@@ -39,7 +39,9 @@
   :description "Standalone application entry point for basic-editor-morph."
   :depends-on (#:basic-editor-morph)
   :pathname "src/"
-  :components ((:file "main"))
+  :serial t
+  :components ((:file "gtk-host")
+               (:file "main"))
   :build-operation "program-op"
   :build-pathname "../build/basic-editor-morph"
   :entry-point "basic-editor-morph:main")
