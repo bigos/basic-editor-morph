@@ -37,3 +37,47 @@
       (let ((undo-steps 0))
         (loop while (buffer-undo undo-buf) do (incf undo-steps))
         (is (<= undo-steps 2))))))
+
+(test buffer-deletions-select-all-and-history-predicates
+  (let ((buf (make-editor-buffer :text "abcdef")))
+    (is (not (buffer-can-undo-p buf)))
+    (is (not (buffer-can-redo-p buf)))
+
+    ;; Backspace at 0 is a no-op
+    (setf (buffer-cursor-pos buf) 0)
+    (is (null (buffer-delete-backward buf)))
+    (is (not (buffer-can-undo-p buf)))
+
+    ;; Delete forward at end is a no-op
+    (setf (buffer-cursor-pos buf) (buffer-length buf))
+    (is (null (buffer-delete-forward buf)))
+
+    ;; Single-char backward and forward deletes
+    (setf (buffer-cursor-pos buf) 3)
+    (is (buffer-delete-backward buf))
+    (is (string= "abdef" (buffer-string buf)))
+    (is (= 2 (buffer-cursor-pos buf)))
+    (is (buffer-can-undo-p buf))
+
+    (is (buffer-delete-forward buf))
+    (is (string= "abef" (buffer-string buf)))
+    (is (= 2 (buffer-cursor-pos buf)))
+
+    ;; Undo / redo predicates
+    (is (buffer-undo buf))
+    (is (string= "abdef" (buffer-string buf)))
+    (is (buffer-can-redo-p buf))
+    (is (buffer-redo buf))
+    (is (string= "abef" (buffer-string buf)))
+    (is (not (buffer-can-redo-p buf)))
+
+    ;; Select-all + delete clears buffer
+    (buffer-select-all buf)
+    (is (string= "abef" (buffer-selected-text buf)))
+    (is (buffer-delete-backward buf))
+    (is (string= "" (buffer-string buf)))
+    (is (= 0 (buffer-cursor-pos buf)))
+
+    ;; Select-all on empty buffer leaves no selection
+    (buffer-select-all buf)
+    (is (null (buffer-selected-text buf)))))

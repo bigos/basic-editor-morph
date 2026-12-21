@@ -29,7 +29,6 @@
    ;; Buffer & history
    #:editor-buffer
    #:make-editor-buffer
-   #:buffer-text
    #:buffer-string
    #:buffer-length
    #:buffer-cursor-pos

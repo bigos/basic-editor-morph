@@ -52,3 +52,71 @@
     (is (string= " worldhello" (buffer-string buf)))
     (editor-cut m)
     (is (string= " worldhello" (buffer-string buf)))))
+
+(test keybindings-undo-redo-find-escape-and-resize
+  (let* ((m (make-instance 'basic-editor-morph))
+         (buf (editor-morph-buffer m)))
+    ;; Insert and undo/redo via Ctrl-z, Ctrl-Shift-z, Ctrl-y
+    (editor-handle-key m "a" "a" 0 '())
+    (editor-handle-key m "b" "b" 0 '())
+    (is (string= "ab" (buffer-string buf)))
+
+    (editor-handle-key m "" "z" 0 '(:ctrl))
+    (is (string= "a" (buffer-string buf)))
+
+    (editor-handle-key m "" "z" 0 '(:ctrl :shift))
+    (is (string= "ab" (buffer-string buf)))
+
+    (editor-handle-key m "" "z" 0 '(:ctrl))
+    (is (string= "a" (buffer-string buf)))
+
+    (editor-handle-key m "" "y" 0 '(:ctrl))
+    (is (string= "ab" (buffer-string buf)))
+
+    ;; Escape exits find mode and restores normal input
+    (editor-handle-key m "" "f" 0 '(:alt))
+    (is (search-active-p (editor-morph-search m)))
+    (editor-handle-key m "b" "b" 0 '())
+    (editor-handle-key m "" "Escape" 0 '())
+    (is (not (search-active-p (editor-morph-search m))))
+    (editor-handle-key m "c" "c" 0 '())
+    (is (string= "abc" (buffer-string buf)))
+
+    ;; Resize updates morph extent and wrap-column
+    (let ((old-wrap (editor-morph-wrap-column m)))
+      (is (editor-handle-resize m 200 180))
+      (is (= 200 (bm:x (bm:extent m))))
+      (is (= 180 (bm:y (bm:extent m))))
+      (is (< (editor-morph-wrap-column m) old-wrap))
+      (is (>= (editor-morph-wrap-column m) 10)))))
+
+(test hooks-receive-morph-and-buffer
+  (let* ((m (make-instance 'basic-editor-morph))
+         (buf (editor-morph-buffer m))
+         (changes '())
+         (moves '())
+         (saves '()))
+    (setf (basic-editor-morph::%on-change-hook m)
+          (lambda (morph buffer)
+            (push (cons morph buffer) changes))
+          (basic-editor-morph::%on-cursor-move-hook m)
+          (lambda (morph buffer)
+            (push (cons morph buffer) moves))
+          (basic-editor-morph::%on-save-hook m)
+          (lambda (morph buffer)
+            (push (cons morph buffer) saves)))
+
+    (editor-handle-key m "x" "x" 0 '())
+    (is (= 1 (length changes)))
+    (is (eq m (car (first changes))))
+    (is (eq buf (cdr (first changes))))
+
+    (editor-handle-key m "" "Left" 0 '())
+    (is (= 1 (length moves)))
+    (is (eq m (car (first moves))))
+    (is (eq buf (cdr (first moves))))
+
+    (editor-handle-key m "" "s" 0 '(:ctrl))
+    (is (= 1 (length saves)))
+    (is (eq m (car (first saves))))
+    (is (eq buf (cdr (first saves))))))
