@@ -42,16 +42,22 @@
   :pathname "src/"
   :serial t
   :components ((:file "gtk-host")
-               (:file "main"))
-  :build-operation "program-op"
-  :build-pathname "../build/basic-editor-morph"
-  :entry-point "basic-editor-morph:main")
+               (:file "main")))
 
 (defsystem "basic-editor-morph/gtk4"
   :description "GTK4/Cairo display-host adapter for basic-editor-morph."
-  :depends-on (#:basic-editor-morph/app
+  :depends-on (#:basic-editor-morph
                #:cl-cairo2
                #:cl-gtk4
                #:cl-gdk4)
   :pathname "src/"
+  :serial t
   :components ((:file "gtk-host-gtk4")))
+
+(defsystem "basic-editor-morph/gtk4-app"
+  :description "Standalone GTK4 executable for basic-editor-morph."
+  :depends-on (#:basic-editor-morph/gtk4
+               #:basic-editor-morph/app)
+  :build-operation "program-op"
+  :build-pathname "build/basic-editor-morph"
+  :entry-point "basic-editor-morph:main")
