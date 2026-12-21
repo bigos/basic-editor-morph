@@ -5,8 +5,34 @@
    (gtk-app :initform nil :accessor gtk4-host-gtk-app)
    (window :initform nil :accessor gtk4-host-window)
    (drawing-area :initform nil :accessor gtk4-host-drawing-area)
-   (focused-p :initform t :accessor gtk4-host-focused-p))
+   (host-id :initform nil :accessor gtk4-host-id)
+   (pending-damage :initform nil :accessor gtk4-host-pending-damage)
+   (pending-full-redraw-p :initform t :accessor gtk4-host-pending-full-redraw-p)
+   (focused-p :initform nil :accessor gtk4-host-focused-p)
+   (close-approved-p :initform nil :accessor gtk4-host-close-approved-p))
   (:documentation "Thin GTK4/Cairo display-host adapter for BASIC-EDITOR-MORPH."))
+
+(defvar *gtk4-hosts* (make-hash-table :test #'eql))
+(defvar *gtk4-host-id-counter* 0)
+(defvar *gtk4-async-callbacks* (make-hash-table :test #'eql))
+(defvar *gtk4-async-callback-counter* 0)
+
+(defun %register-gtk4-host (host)
+  (let ((id (incf *gtk4-host-id-counter*)))
+    (setf (gethash id *gtk4-hosts*) host
+          (gtk4-host-id host) id)
+    id))
+
+(defun %register-gtk4-async-callback (callback)
+  (let ((id (incf *gtk4-async-callback-counter*)))
+    (setf (gethash id *gtk4-async-callbacks*) callback)
+    id))
+
+(defun %take-gtk4-async-callback (user-data)
+  (let* ((id (cffi:pointer-address user-data))
+         (callback (gethash id *gtk4-async-callbacks*)))
+    (remhash id *gtk4-async-callbacks*)
+    callback))
 
 (defun %morph-extent-wh (morph &key (default-w 480) (default-h 260))
   (let ((ext (bm:extent morph)))
@@ -20,7 +46,13 @@
     (%invalidate-editor-layout morph)))
 
 (defmethod mc:request-redraw ((host gtk4-editor-host) &optional damage-rects)
-  (declare (ignore damage-rects))
+  (if damage-rects
+      (unless (gtk4-host-pending-full-redraw-p host)
+        (setf (gtk4-host-pending-damage host)
+              (append (gtk4-host-pending-damage host)
+                      (copy-tree damage-rects))))
+      (setf (gtk4-host-pending-full-redraw-p host) t
+            (gtk4-host-pending-damage host) nil))
   (let ((area (gtk4-host-drawing-area host)))
     (when area
       (%gtk-widget-queue-draw area))))
@@ -46,12 +78,13 @@
     (when (and win buf)
       (let* ((path (or (buffer-file-path buf) "untitled.txt"))
              (dirty (if (buffer-modified-p buf) "*" ""))
-             (title (format nil "~A~A — basic-editor-morph" dirty (file-namestring path))))
+             (title (format nil "~A~A — basic-editor-morph"
+                            dirty
+                            (file-namestring (pathname path)))))
         (%gtk-window-set-title win title)))))
 
 (defun %note-morph-damage (host morph &optional rect)
-  (let ((w (mc:host-width host))
-        (h (mc:host-height host)))
+  (multiple-value-bind (w h) (mc:host-dimensions host)
     (bm:record-morph-damage morph)
     (if rect
         (let ((clamped (mc:clamp-damage-rect rect w h)))
@@ -61,50 +94,457 @@
     (%sync-window-title host)
     (mc:flush-damage host)))
 
+(defun %gtk-request-host-close (host)
+  (let ((window (gtk4-host-window host)))
+    (if window
+        (gtk4:window-close window)
+        (%gtk-application-quit (gtk4-host-gtk-app host)))))
+
 (defun %make-gtk4-host-ops (host morph)
-  "Override clipboard and dialog hooks on top of standalone host-ops."
-  (let ((base (make-standalone-host-ops morph)))
-    (make-editor-host-ops
-     :confirm-discard-fn (lambda (prompt)
-                           (let ((buf (editor-morph-buffer morph)))
-                             (if (and buf (buffer-modified-p buf))
-                                 (%gtk-confirm-discard-dialog (gtk4-host-window host) prompt)
-                                 t)))
-     :quit-fn (lambda ()
-                (let ((app (gtk4-host-gtk-app host)))
-                  (if app
-                      (%gtk-application-quit app)
-                      (host-quit base))))
-     :clipboard-get-fn (lambda (callback)
-                         (%gtk-clipboard-read-text
-                          (gtk4-host-window host)
-                          (lambda (text)
-                            (when callback
-                              (funcall callback (or text ""))))))
-     :clipboard-set-fn (lambda (text)
-                         (%gtk-clipboard-write-text (gtk4-host-window host) (or text "")))
-     :open-dialog-fn (lambda ()
-                       (%gtk-open-file-dialog (gtk4-host-window host)))
-     :save-dialog-fn (lambda (&key title initial-folder initial-file)
-                       (%gtk-save-file-dialog (gtk4-host-window host)
-                                               :title title
-                                               :initial-folder initial-folder
-                                               :initial-file initial-file))
-     :about-dialog-fn (lambda (spec)
-                        (%gtk-about-dialog (gtk4-host-window host) spec))
-     :steal-focus-fn (lambda (_morph)
-                       (declare (ignore _morph))
-                       (mc:focus-host host)))))
+  (make-editor-host-ops
+   :confirm-discard-fn
+   (lambda (prompt callback)
+     (let ((buf (editor-morph-buffer morph)))
+       (if (and buf (buffer-modified-p buf))
+           (%gtk-confirm-discard-dialog (gtk4-host-window host) prompt callback)
+           (funcall callback t))))
+   :quit-fn (lambda () (%gtk-request-host-close host))
+   :clipboard-get-fn
+   (lambda (callback)
+     (%gtk-clipboard-read-text (gtk4-host-window host) callback))
+   :clipboard-set-fn
+   (lambda (text)
+     (%gtk-clipboard-write-text (gtk4-host-window host) (or text "")))
+   :open-dialog-fn
+   (lambda (callback)
+     (%gtk-open-file-dialog (gtk4-host-window host) callback))
+   :save-dialog-fn
+   (lambda (callback &key title initial-folder initial-file)
+     (%gtk-save-file-dialog (gtk4-host-window host)
+                            callback
+                            :title title
+                            :initial-folder initial-folder
+                            :initial-file initial-file))
+   :about-dialog-fn
+   (lambda (spec)
+     (%gtk-about-dialog (gtk4-host-window host) spec))
+   :steal-focus-fn
+   (lambda (_morph)
+     (declare (ignore _morph))
+     (mc:focus-host host))))
 
 (defun %gtk4-draw-frame (host cr width height)
-  (mc:set-host-dimensions host width height)
-  (let ((morph (gtk4-host-morph host))
-        (damage (mc:active-damage-rects host)))
-    (let ((cairo:*context* cr))
-      (if damage
-          (mc:with-damage-clip (damage)
-            (render-editor-content morph))
-          (render-editor-content morph)))))
+  (multiple-value-bind (host-width host-height) (mc:host-dimensions host)
+    (unless (and (= width host-width)
+                 (= height host-height))
+      (mc:set-host-dimensions host width height)))
+  (let* ((morph (gtk4-host-morph host))
+         (damage (unless (gtk4-host-pending-full-redraw-p host)
+                   (gtk4-host-pending-damage host)))
+         (previous-active-damage (mc:active-damage-rects host)))
+    (setf (gtk4-host-pending-full-redraw-p host) nil
+          (gtk4-host-pending-damage host) nil
+          (mc:active-damage-rects host) damage)
+    (unwind-protect
+         (let ((cairo:*context*
+                 (make-instance 'cairo:context
+                                :pointer cr
+                                :width width
+                                :height height
+                                :pixel-based-p nil)))
+           (if damage
+               (mc:with-damage-clip (damage)
+                 (render-editor-content morph))
+               (render-editor-content morph)))
+      (setf (mc:active-damage-rects host) previous-active-damage))))
+
+(cffi:defcallback %gtk4-draw-func :void ((area :pointer)
+                                         (cr :pointer)
+                                         (width :int)
+                                         (height :int)
+                                         (user-data :pointer))
+  (declare (ignore area))
+  (let ((host (gethash (cffi:pointer-address user-data) *gtk4-hosts*)))
+    (when host
+      (handler-case
+          (%gtk4-draw-frame host cr width height)
+        (error (err)
+          (format *error-output*
+                  "~&[basic-editor-morph] GTK draw callback failed: ~A~%"
+                  err))))))
+
+(defun %gtk-key-entered-text (keyval)
+  (let ((codepoint (gdk:keyval-to-unicode keyval)))
+    (if (and (integerp codepoint)
+             (plusp codepoint)
+             (<= codepoint #x10ffff)
+             (not (<= #xd800 codepoint #xdfff)))
+        (let ((character (code-char codepoint)))
+          (if character (string character) ""))
+        "")))
+
+(defun %gtk-key-modifiers (state)
+  (append (when (logbitp 0 state) '(:shift))
+          (when (logbitp 2 state) '(:ctrl))
+          (when (logbitp 3 state) '(:alt))))
+
+(defun %gtk-install-key-controller (host window)
+  (let ((controller (gtk4:make-event-controller-key))
+        (morph (gtk4-host-morph host)))
+    (gtk4:widget-add-controller window controller)
+    (gtk4:connect controller "key-pressed"
+                  (lambda (event-controller keyval keycode state)
+                    (declare (ignore event-controller))
+                    (%set-gtk-host-focus host t)
+                    (if (editor-handle-key morph
+                                           (%gtk-key-entered-text keyval)
+                                           (or (gdk:keyval-name keyval) "")
+                                           keycode
+                                           (%gtk-key-modifiers state))
+                        t
+                        nil)))))
+
+(defun %gtk-install-focus-controller (host window)
+  (let ((controller (gtk4:make-event-controller-focus)))
+    (gtk4:widget-add-controller window controller)
+    (gtk4:connect controller "enter"
+                  (lambda (event-controller)
+                    (declare (ignore event-controller))
+                    (%set-gtk-host-focus host t)))
+    (gtk4:connect controller "leave"
+                  (lambda (event-controller)
+                    (declare (ignore event-controller))
+                    (%set-gtk-host-focus host nil)))))
+
+(defun %gtk-install-canvas-controllers (host canvas)
+  (let ((morph (gtk4-host-morph host)))
+    (let ((controller (gtk4:make-event-controller-motion)))
+      (gtk4:widget-add-controller canvas controller)
+      (gtk4:connect controller "motion"
+                    (lambda (event-controller x y)
+                      (declare (ignore event-controller))
+                      (editor-handle-mouse-motion morph x y))))
+
+    (let ((controller (gtk4:make-event-controller-scroll
+                       :flags gtk4:+event-controller-scroll-flags-vertical+)))
+      (gtk4:widget-add-controller canvas controller)
+      (gtk4:connect controller "scroll"
+                    (lambda (event-controller dx dy)
+                      (declare (ignore event-controller))
+                      (if (editor-handle-scroll morph dx dy)
+                          t
+                          nil))))
+
+    (let ((controller (gtk4:make-gesture-click)))
+      (setf (gtk4:gesture-single-button controller) 0)
+      (gtk4:widget-add-controller canvas controller)
+      (gtk4:connect controller "pressed"
+                    (lambda (gesture _press-count x y)
+                      (declare (ignore _press-count))
+                      (editor-handle-mouse-button
+                       morph
+                       :pressed
+                       (gtk4:gesture-single-current-button gesture)
+                       x
+                       y)))
+      (gtk4:connect controller "released"
+                    (lambda (gesture _press-count x y)
+                      (declare (ignore _press-count))
+                      (editor-handle-mouse-button
+                       morph
+                       :released
+                       (gtk4:gesture-single-current-button gesture)
+                       x
+                       y))))
+
+    (gtk4:connect canvas "resize"
+                  (lambda (widget width height)
+                    (declare (ignore widget))
+                    (editor-handle-resize morph width height)
+                    (multiple-value-bind (host-width host-height)
+                        (mc:host-dimensions host)
+                      (unless (and (= width host-width)
+                                   (= height host-height))
+                        (mc:set-host-dimensions host width height)))
+                    (%note-morph-damage host morph)))))
+
+(defun %set-gtk-host-focus (host focused-p)
+  (unless (eql (gtk4-host-focused-p host) focused-p)
+    (setf (gtk4-host-focused-p host) focused-p)
+    (%note-morph-damage host (gtk4-host-morph host))))
+
+(defun %gtk-create-window (host app width height)
+  (let* ((window (gtk4:make-application-window :application app))
+         (canvas (gtk4:make-drawing-area))
+         (host-id (gtk4-host-id host)))
+    (setf (gtk4-host-window host) window
+          (gtk4-host-drawing-area host) canvas
+          (gtk4:window-title window) "untitled.txt — basic-editor-morph"
+          (gtk4:window-default-size window) (list width height)
+          (gtk4:widget-vexpand-p canvas) t
+          (gtk4:widget-hexpand-p canvas) t
+          (gtk4:widget-focusable-p canvas) t
+          (gtk4:drawing-area-draw-func canvas)
+          (list (cffi:callback %gtk4-draw-func)
+                (cffi:make-pointer host-id)
+                (cffi:null-pointer))
+          (gtk4:window-child window) canvas)
+    (%gtk-install-key-controller host window)
+    (%gtk-install-focus-controller host window)
+    (%gtk-install-canvas-controllers host canvas)
+    (gtk4:connect window "close-request"
+                  (lambda (widget)
+                    (declare (ignore widget))
+                    (let ((buf (editor-morph-buffer (gtk4-host-morph host))))
+                      (if (and (buffer-modified-p buf)
+                               (not (gtk4-host-close-approved-p host)))
+                          (progn
+                            (%gtk-confirm-discard-dialog
+                             window
+                             "Discard unsaved changes?"
+                             (lambda (discard-p)
+                               (when discard-p
+                                 (setf (gtk4-host-close-approved-p host) t)
+                                 (gtk4:window-close window))))
+                            t)
+                          nil))))
+    (%sync-window-title host)
+    (gtk4:window-present window)
+    (mc:focus-host host)
+    window))
+
+(defun %gtk-run-editor-application (host morph width height)
+  (declare (ignore morph))
+  (let* ((host-id (%register-gtk4-host host))
+         (app (gtk4:make-application
+               :application-id "org.bigos.basic-editor-morph"
+               :flags gio:+application-flags-flags-none+))
+         (status nil))
+    (setf (gtk4-host-gtk-app host) app)
+    (unwind-protect
+         (progn
+           (gtk4:connect app "activate"
+                         (lambda (application)
+                           (unless (gtk4-host-window host)
+                             (%gtk-create-window host application width height))))
+           (setf status (gtk4:application-run app nil)))
+      (remhash host-id *gtk4-hosts*)
+      (setf (gtk4-host-gtk-app host) nil
+            (gtk4-host-window host) nil
+            (gtk4-host-drawing-area host) nil
+            (gtk4-host-id host) nil)
+      (gobj:object-unref app))
+    status))
+
+(defun %gtk-application-quit (app)
+  (when app
+    (gio:application-quit app)))
+
+(defun %gtk-window-set-title (window title)
+  (when window
+    (setf (gtk4:window-title window) title)))
+
+(defun %gtk-widget-queue-draw (widget)
+  (when widget
+    (gtk4:widget-queue-draw widget)))
+
+(defun %gtk-widget-grab-focus (widget)
+  (when widget
+    (unless (gtk4:widget-focusable-p widget)
+      (setf (gtk4:widget-focusable-p widget) t))
+    (gtk4:widget-grab-focus widget)))
+
+(defun %gtk-active-clipboard (window)
+  (let ((display (and window (gtk4:widget-display window))))
+    (and display (gdk:display-clipboard display))))
+
+(cffi:defcfun ("g_type_from_name" %gtk-g-type-from-name) :uint64
+  (name :string))
+
+(defun %gtk-clipboard-write-text (window text)
+  (check-type text string)
+  (let ((clipboard (%gtk-active-clipboard window)))
+    (when clipboard
+      (let* ((string-gtype (%gtk-g-type-from-name "gchararray"))
+             (value (gir::make-gvalue string-gtype)))
+        (unwind-protect
+             (progn
+               (gir::gvalue-set value text)
+               (gdk:clipboard-set clipboard value))
+          (gir::gvalue-free value))))
+    text))
+
+(defun %gtk-cancelled-error-p (condition)
+  (and (typep condition 'gir::gerror)
+       (= (gir::gerror-code condition)
+          gio:+io-error-enum-cancelled+)))
+
+(defun %gtk-call-async-callback (callback value operation)
+  (handler-case
+      (funcall callback value)
+    (error (err)
+      (format *error-output*
+              "~&[basic-editor-morph] GTK ~A callback failed: ~A~%"
+              operation
+              err))))
+
+(cffi:defcallback %gtk-clipboard-read-func :void ((source-object :pointer)
+                                                  (result :pointer)
+                                                  (user-data :pointer))
+  (let ((callback (%take-gtk4-async-callback user-data)))
+    (when callback
+      (multiple-value-bind (text error)
+          (handler-case
+              (let* ((clipboard (gobj:pointer-object source-object 'gdk:clipboard))
+                     (async-result (gobj:pointer-object result 'gio:async-result)))
+                (values (gdk:clipboard-read-text-finish clipboard async-result) nil))
+            (error (err)
+              (values nil err)))
+        (when (and error (not (%gtk-cancelled-error-p error)))
+          (format *error-output*
+                  "~&[basic-editor-morph] GTK clipboard read failed: ~A~%"
+                  error))
+        (%gtk-call-async-callback callback text "clipboard-read")))))
+
+(defun %gtk-clipboard-read-text (window callback)
+  (check-type callback function)
+  (let ((clipboard (%gtk-active-clipboard window)))
+    (if clipboard
+        (let* ((id (%register-gtk4-async-callback callback))
+               (user-data (cffi:make-pointer id)))
+          (gdk:clipboard-read-text-async
+           clipboard
+           (cffi:null-pointer)
+           (cffi:callback %gtk-clipboard-read-func)
+           user-data))
+        (funcall callback nil))))
+
+(defun %gtk-complete-file-dialog (source-object result finish-function user-data)
+  (let ((callback (%take-gtk4-async-callback user-data)))
+    (when callback
+      (multiple-value-bind (path error)
+          (handler-case
+              (let* ((dialog (gobj:pointer-object source-object 'gtk4:file-dialog))
+                     (async-result (gobj:pointer-object result 'gio:async-result))
+                     (file (funcall finish-function dialog async-result)))
+                (values (and file (gio:file-path file)) nil))
+            (error (err)
+              (values nil err)))
+        (when (and error (not (%gtk-cancelled-error-p error)))
+          (format *error-output*
+                  "~&[basic-editor-morph] GTK file dialog completed with an error: ~A~%"
+                  error))
+        (%gtk-call-async-callback callback path "file-dialog")))))
+
+(cffi:defcallback %gtk-open-file-dialog-func :void ((source-object :pointer)
+                                                    (result :pointer)
+                                                    (user-data :pointer))
+  (%gtk-complete-file-dialog source-object
+                             result
+                             #'gtk4:file-dialog-open-finish
+                             user-data))
+
+(cffi:defcallback %gtk-save-file-dialog-func :void ((source-object :pointer)
+                                                    (result :pointer)
+                                                    (user-data :pointer))
+  (%gtk-complete-file-dialog source-object
+                             result
+                             #'gtk4:file-dialog-save-finish
+                             user-data))
+
+(defun %gtk-open-file-dialog (window callback &key title initial-folder)
+  (check-type callback function)
+  (let ((dialog (gtk4:make-file-dialog)))
+    (when title
+      (setf (gir:property dialog 'title) title))
+    (when initial-folder
+      (setf (gir:property dialog 'initial-folder)
+            (gio:file-new-for-path initial-folder)))
+    (let* ((id (%register-gtk4-async-callback callback))
+           (user-data (cffi:make-pointer id)))
+      (gtk4:file-dialog-open dialog
+                             (or window (cffi:null-pointer))
+                             (cffi:null-pointer)
+                             (cffi:callback %gtk-open-file-dialog-func)
+                             user-data))))
+
+(defun %gtk-save-file-dialog (window callback &key title initial-folder initial-file)
+  (check-type callback function)
+  (let ((dialog (gtk4:make-file-dialog)))
+    (when title
+      (setf (gir:property dialog 'title) title))
+    (when initial-folder
+      (setf (gir:property dialog 'initial-folder)
+            (gio:file-new-for-path initial-folder)))
+    (when initial-file
+      (setf (gir:property dialog 'initial-file)
+            (gio:file-new-for-path initial-file)))
+    (let* ((id (%register-gtk4-async-callback callback))
+           (user-data (cffi:make-pointer id)))
+      (gtk4:file-dialog-save dialog
+                             (or window (cffi:null-pointer))
+                             (cffi:null-pointer)
+                             (cffi:callback %gtk-save-file-dialog-func)
+                             user-data))))
+
+(defun %gtk-confirm-discard-dialog (parent prompt callback)
+  (check-type callback function)
+  (let* ((dialog (gtk4:make-window))
+         (content (gtk4:make-box :orientation gtk4:+orientation-vertical+
+                                 :spacing 12))
+         (buttons (gtk4:make-box :orientation gtk4:+orientation-horizontal+
+                                 :spacing 8))
+         (message (gtk4:make-label))
+         (cancel (gtk4:make-button :label "Cancel"))
+         (discard (gtk4:make-button :label "Discard"))
+         (finished-p nil))
+    (flet ((finish (discard-p)
+             (unless finished-p
+               (setf finished-p t)
+               (funcall callback discard-p))))
+      (setf (gtk4:window-title dialog) "Unsaved Changes"
+            (gtk4:window-modal-p dialog) t
+            (gtk4:window-child dialog) content)
+      (when parent
+        (setf (gtk4:window-transient-for dialog) parent))
+      (setf (gtk4:label-label message) prompt)
+      (gtk4:box-append content message)
+      (gtk4:box-append buttons cancel)
+      (gtk4:box-append buttons discard)
+      (gtk4:box-append content buttons)
+      (gtk4:connect cancel "clicked"
+                    (lambda (button)
+                      (declare (ignore button))
+                      (finish nil)
+                      (gtk4:window-close dialog)))
+      (gtk4:connect discard "clicked"
+                    (lambda (button)
+                      (declare (ignore button))
+                      (finish t)
+                      (gtk4:window-close dialog)))
+      (gtk4:connect dialog "close-request"
+                    (lambda (window)
+                      (declare (ignore window))
+                      (finish nil)
+                      nil))
+      (gtk4:window-present dialog))))
+
+(defun %gtk-about-dialog (parent spec)
+  (let ((dialog (gtk4:make-about-dialog)))
+    (setf (gtk4:about-dialog-authors dialog) (getf spec :authors)
+          (gtk4:about-dialog-website dialog) (getf spec :website)
+          (gtk4:about-dialog-program-name dialog)
+          (or (getf spec :program-name) "basic-editor-morph")
+          (gtk4:about-dialog-comments dialog) (getf spec :comments)
+          (gtk4:about-dialog-license dialog) (getf spec :license)
+          (gtk4:about-dialog-system-information dialog)
+          (getf spec :system-information)
+          (gtk4:about-dialog-logo-icon-name dialog)
+          (getf spec :logo-icon-name)
+          (gtk4:window-modal-p dialog) t)
+    (when parent
+      (setf (gtk4:window-transient-for dialog) parent))
+    (gtk4:window-present dialog)))
 
 (defun %install-morph-hooks (host morph)
   (setf (editor-morph-host-ops morph) (%make-gtk4-host-ops host morph))
@@ -118,19 +558,22 @@
           (%note-morph-damage host m)))
   (setf (%on-save-hook morph)
         (lambda (m buf)
-          (%save-buffer-to-host m buf)
-          (%sync-window-title host))))
+          (%save-buffer-to-host
+           m buf
+           (lambda (_path)
+             (declare (ignore _path))
+             (%sync-window-title host))))))
 
 (defun run-gtk4-editor-shell (morph)
   "Create and run the standalone GTK4/Cairo editor window for MORPH."
-  (multiple-value-bind (w h) (%morph-extent-wh morph :default-w 800 :default-h 600)
+  (multiple-value-bind (width height)
+      (%morph-extent-wh morph :default-w 800 :default-h 600)
     (let ((host (make-instance 'gtk4-editor-host
                                :morph morph
-                               :width w
-                               :height h)))
-      (%set-morph-extent-wh morph w h)
+                               :width width
+                               :height height)))
+      (%set-morph-extent-wh morph width height)
       (%install-morph-hooks host morph)
-      (%gtk-run-editor-application host morph w h)
-      0)))
+      (%gtk-run-editor-application host morph width height))))
 
 (set-standalone-shell #'run-gtk4-editor-shell)

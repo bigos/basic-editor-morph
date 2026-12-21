@@ -25,6 +25,7 @@
   :pathname "tests/"
   :serial t
   :components ((:file "test-packages")
+               (:file "host-protocol-tests")
                (:file "buffer-tests")
                (:file "layout-search-tests")
                (:file "morph-event-tests")
@@ -48,9 +49,9 @@
 
 (defsystem "basic-editor-morph/gtk4"
   :description "GTK4/Cairo display-host adapter for basic-editor-morph."
-  :depends-on (#:basic-editor-morph
-               #:morphenator-core
+  :depends-on (#:basic-editor-morph/app
                #:cl-cairo2
-               #:cl-gtk4)
+               #:cl-gtk4
+               #:cl-gdk4)
   :pathname "src/"
   :components ((:file "gtk-host-gtk4")))
