@@ -34,3 +34,12 @@
                                       (uiop:find-symbol*
                                        :basic-editor-morph-suite
                                        :basic-editor-morph-test))))
+
+(defsystem "basic-editor-morph/app"
+  :description "Standalone application entry point for basic-editor-morph."
+  :depends-on (#:basic-editor-morph)
+  :pathname "src/"
+  :components ((:file "main"))
+  :build-operation "program-op"
+  :build-pathname "../build/basic-editor-morph"
+  :entry-point "basic-editor-morph:main")

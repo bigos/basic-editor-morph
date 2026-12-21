@@ -5,6 +5,7 @@
                     (#:sy #:sycamore))
   (:import-from #:defclass-std #:defclass/std)
   (:export
+   #:main
    ;; Host protocol
    #:editor-host-ops
    #:make-editor-host-ops
