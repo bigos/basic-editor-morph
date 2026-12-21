@@ -26,7 +26,7 @@
   (sy:rope-string (buffer-rope buffer)))
 
 (defun buffer-length (buffer)
-  (length (buffer-string buffer)))
+  (%rope-length (buffer-rope buffer)))
 
 (defun %clamp-pos (buffer pos)
   (max 0 (min (or pos 0) (buffer-length buffer))))
@@ -85,8 +85,8 @@
       (subseq (buffer-string buffer) start end))))
 
 (defun %splice-buffer (buffer start end insert-str &key (record-undo-p t))
-  (let* ((str (buffer-string buffer))
-         (len (length str))
+  (let* ((rope (buffer-rope buffer))
+         (len (%rope-length rope))
          (s (max 0 (min start len)))
          (e (max s (min end len)))
          (ins (or insert-str ""))
@@ -94,15 +94,11 @@
     (when changed-p
       (when record-undo-p
         (%push-undo buffer))
-      (let ((next (concatenate 'string
-                               (subseq str 0 s)
-                               ins
-                               (subseq str e))))
-        (setf (buffer-rope buffer) (sy:rope next)
-              (buffer-cursor-pos buffer) (+ s (length ins))
-              (buffer-goal-col buffer) nil
-              (buffer-selection-anchor buffer) nil
-              (buffer-modified-p buffer) t))
+      (setf (buffer-rope buffer) (%rope-splice rope s e ins)
+            (buffer-cursor-pos buffer) (+ s (length ins))
+            (buffer-goal-col buffer) nil
+            (buffer-selection-anchor buffer) nil
+            (buffer-modified-p buffer) t)
       t)))
 
 (defun buffer-set-text (buffer text &key file-path (mark-modified-p nil))
@@ -187,3 +183,46 @@
       (push (%snapshot-buffer buffer) (buffer-undo-stack buffer))
       (%restore-snapshot buffer next)
       t)))
+
+(defun %rope-length (rope)
+  (let ((fn (find-symbol "ROPE-LENGTH" :sycamore)))
+    (if (and fn (fboundp fn))
+        (funcall fn rope)
+        (length (sy:rope-string rope)))))
+
+(defun %rope-subseq (rope start end)
+  (let* ((len (%rope-length rope))
+         (s (max 0 (min start len)))
+         (e (max s (min end len)))
+         (sub-fn (or (find-symbol "ROPE-SUBSEQ" :sycamore)
+                     (find-symbol "ROPE-SUBSTRING" :sycamore))))
+    (cond
+      ((>= s e) (sy:rope ""))
+      ((and sub-fn (fboundp sub-fn))
+       (handler-case (funcall sub-fn rope s e)
+         (error () (sy:rope (subseq (sy:rope-string rope) s e)))))
+      (t (sy:rope (subseq (sy:rope-string rope) s e))))))
+
+(defun %rope-concat (&rest ropes)
+  (let ((cat-fn (or (find-symbol "ROPE-CONCAT" :sycamore)
+                    (find-symbol "ROPE-APPEND" :sycamore))))
+    (cond
+      ((null ropes) (sy:rope ""))
+      ((= (length ropes) 1) (first ropes))
+      ((and cat-fn (fboundp cat-fn))
+       (handler-case (reduce cat-fn ropes)
+         (error ()
+           (sy:rope (apply #'concatenate 'string
+                           (mapcar #'sy:rope-string ropes))))))
+      (t
+       (sy:rope (apply #'concatenate 'string
+                       (mapcar #'sy:rope-string ropes)))))))
+
+(defun %rope-splice (rope start end insert-str)
+  (let* ((len (%rope-length rope))
+         (s (max 0 (min start len)))
+         (e (max s (min end len)))
+         (prefix (%rope-subseq rope 0 s))
+         (suffix (%rope-subseq rope e len))
+         (middle (sy:rope (or insert-str ""))))
+    (%rope-concat prefix middle suffix)))
