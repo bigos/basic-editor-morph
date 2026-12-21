@@ -1,25 +1,25 @@
 (in-package #:basic-editor-morph)
 
 (defstruct (editor-host-ops (:constructor %make-editor-host-ops))
-  (confirm-discard-fn (lambda (prompt)
+  (confirm-discard-fn (lambda (prompt callback)
                         (declare (ignore prompt))
-                        t)
+                        (funcall callback t))
    :type function)
   (quit-fn (lambda () nil)
    :type function)
   (clipboard-get-fn (lambda (callback)
-                      (declare (ignore callback))
-                      nil)
+                      (funcall callback nil))
    :type function)
   (clipboard-set-fn (lambda (text)
                       (declare (ignore text))
                       nil)
    :type function)
-  (open-dialog-fn (lambda () nil)
+  (open-dialog-fn (lambda (callback)
+                    (funcall callback nil))
    :type function)
-  (save-dialog-fn (lambda (&key title initial-folder initial-file)
+  (save-dialog-fn (lambda (callback &key title initial-folder initial-file)
                       (declare (ignore title initial-folder initial-file))
-                      nil)
+                      (funcall callback nil))
    :type function)
   (about-dialog-fn (lambda (spec)
                        (declare (ignore spec))
@@ -34,7 +34,8 @@
                                   clipboard-get-fn clipboard-set-fn
                                   open-dialog-fn save-dialog-fn
                                   about-dialog-fn steal-focus-fn)
-  "Construct an EDITOR-HOST-OPS port using supplied callbacks or safe defaults."
+  "Construct an EDITOR-HOST-OPS port using supplied callbacks or safe defaults.
+Confirmation and file-dialog callbacks receive their result asynchronously."
   (let ((base (%make-editor-host-ops)))
     (%make-editor-host-ops
      :confirm-discard-fn (or confirm-discard-fn
@@ -58,39 +59,47 @@
   "Create an in-memory host port for headless runs and unit tests."
   (let ((clip (copy-seq (or clipboard-text ""))))
     (%make-editor-host-ops
-     :confirm-discard-fn (lambda (prompt)
+     :confirm-discard-fn (lambda (prompt callback)
                            (declare (ignore prompt))
-                           (if (functionp confirm-discard)
-                               (funcall confirm-discard)
-                               confirm-discard))
+                           (funcall callback
+                                    (if (functionp confirm-discard)
+                                        (funcall confirm-discard)
+                                        confirm-discard)))
      :quit-fn (lambda () nil)
      :clipboard-get-fn (lambda (cb)
                          (when (functionp cb)
                            (funcall cb clip)))
      :clipboard-set-fn (lambda (text)
                          (setf clip (if (stringp text) (copy-seq text) "")))
-     :open-dialog-fn (lambda () nil)
-     :save-dialog-fn (lambda (&key &allow-other-keys) nil)
+     :open-dialog-fn (lambda (callback)
+                       (funcall callback nil))
+     :save-dialog-fn (lambda (callback &key &allow-other-keys)
+                       (funcall callback nil))
      :about-dialog-fn (lambda (spec) (declare (ignore spec)) nil)
      :steal-focus-fn (lambda (morph) (declare (ignore morph)) nil))))
 
-(defun host-confirm-discard (ops prompt)
-  (funcall (editor-host-ops-confirm-discard-fn ops) prompt))
+(defun host-confirm-discard (ops prompt callback)
+  (check-type callback function)
+  (funcall (editor-host-ops-confirm-discard-fn ops) prompt callback))
 
 (defun host-quit (ops)
   (funcall (editor-host-ops-quit-fn ops)))
 
 (defun host-clipboard-get (ops callback)
+  (check-type callback function)
   (funcall (editor-host-ops-clipboard-get-fn ops) callback))
 
 (defun host-clipboard-set (ops text)
   (funcall (editor-host-ops-clipboard-set-fn ops) text))
 
-(defun host-open-dialog (ops)
-  (funcall (editor-host-ops-open-dialog-fn ops)))
+(defun host-open-dialog (ops callback)
+  (check-type callback function)
+  (funcall (editor-host-ops-open-dialog-fn ops) callback))
 
-(defun host-save-dialog (ops &key title initial-folder initial-file)
+(defun host-save-dialog (ops callback &key title initial-folder initial-file)
+  (check-type callback function)
   (funcall (editor-host-ops-save-dialog-fn ops)
+           callback
            :title title
            :initial-folder initial-folder
            :initial-file initial-file))

@@ -1,15 +1,23 @@
 (in-package #:basic-editor-morph)
 
-(defun %save-buffer-to-host (morph buf)
+(defun %save-buffer-to-host (morph buf &optional on-complete)
   (let* ((ops (editor-morph-host-ops morph))
-         (existing (buffer-file-path buf))
-         (chosen (or existing
-                     (host-save-dialog ops :initial-file "untitled.txt"))))
-    (when chosen
-      (let ((saved-path (%write-file-utf8 chosen (buffer-string buf))))
-        (setf (buffer-file-path buf) saved-path
-              (buffer-modified-p buf) nil)
-        saved-path))))
+         (existing (buffer-file-path buf)))
+    (flet ((save-to-path (path)
+             (let ((saved-path
+                     (when path
+                       (let ((result (%write-file-utf8 path (buffer-string buf))))
+                         (setf (buffer-file-path buf) result
+                               (buffer-modified-p buf) nil)
+                         result))))
+               (when on-complete
+                 (funcall on-complete saved-path))
+               saved-path)))
+      (if existing
+          (save-to-path existing)
+          (host-save-dialog ops
+                            #'save-to-path
+                            :initial-file "untitled.txt")))))
 
 (defun main (&optional (argv (uiop:command-line-arguments)))
   (let* ((file-arg (first argv))

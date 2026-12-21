@@ -1,2 +1,62 @@
-* README
-file:~/Programming/Lisp/basic-editor-morph/TODO.org::1
+#+TITLE: basic-editor-morph
+
+* Overview
+
+=basic-editor-morph= is an embeddable multi-line text editor morph built on
+=basic-morphenator=. Its headless core provides a text buffer with undo/redo,
+selection, search, cursor movement, wrapping, layout, and Cairo rendering.
+
+The GTK4 desktop shell is optional. Loading =basic-editor-morph= or running its
+headless tests does not load GTK4. The GTK4 adapter connects the editor to a
+GTK4 application window, Cairo drawing area, keyboard/mouse/scroll controllers,
+system clipboard, and native file dialogs.
+
+* Dependencies
+
+The core system requires the ASDF systems =morphenator-core=,
+=basic-morphenator=, =sycamore=, and =defclass-std=. The test system additionally
+requires =fiveam=.
+
+The optional GTK4 system also requires =cl-gtk4=, =cl-gdk4=, and =cl-cairo2=. GTK4's
+=GtkFileDialog= APIs require GTK 4.10 or later. On Debian/Ubuntu, install the
+native development libraries with:
+
+#+begin_src sh
+sudo apt install sbcl libgtk-4-dev libgirepository-2.0-dev gobject-introspection
+#+end_src
+
+Make sure the project and its Lisp dependencies are visible to ASDF, either
+through Quicklisp or an ASDF source registry.
+
+* Running
+
+Run the headless test suite:
+
+#+begin_src sh
+./tests/run-tests.sh
+#+end_src
+
+Run the GTK4 editor, optionally opening a file:
+
+#+begin_src sh
+./scripts/run-gtk4.sh [FILE]
+#+end_src
+
+The existing standalone app build remains separate:
+
+#+begin_src sh
+./scripts/build-app.sh
+#+end_src
+
+* Architecture
+
+- =basic-editor-morph=: headless editor model, host-operation protocol, event
+  handling, layout, and rendering.
+- =basic-editor-morph/app=: file helpers and standalone entry point.
+- =basic-editor-morph/gtk4=: optional GTK4/Cairo window and host adapter. GTK
+  dialogs and clipboard reads use callbacks so GTK's event loop remains
+  responsive.
+
+GTK4 input controllers forward events to the editor's existing
+=editor-handle-key=, =editor-handle-mouse-button=, =editor-handle-mouse-motion=,
+=editor-handle-scroll=, and =editor-handle-resize= functions.
