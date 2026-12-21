@@ -9,6 +9,8 @@
         (buffer-set-text (editor-morph-buffer m2) "alpha beta")
         (editor-handle-key m1 "" "f" 0 '(:alt))
         (editor-handle-key m1 "o" "o" 0 '())
+        (editor-handle-key m1 "n" "n" 0 '())
+        (editor-handle-key m1 "e" "e" 0 '())
         (editor-handle-key m1 "" "Return" 0 '())
         (is (string= "one" (buffer-selected-text (editor-morph-buffer m1))))
         (is (null (buffer-selected-text (editor-morph-buffer m2))))
