@@ -8,11 +8,21 @@
    (focused-p :initform t :accessor gtk4-host-focused-p))
   (:documentation "Thin GTK4/Cairo display-host adapter for BASIC-EDITOR-MORPH."))
 
+(defun %morph-extent-wh (morph &key (default-w 480) (default-h 260))
+  (let ((ext (bm:extent morph)))
+    (values (or (and ext (bm:x ext)) default-w)
+            (or (and ext (bm:y ext)) default-h))))
+
+(defun %set-morph-extent-wh (morph width height)
+  (let ((ext (bm:ensure-extent morph)))
+    (setf (bm:x ext) width
+          (bm:y ext) height)
+    (%invalidate-editor-layout morph)))
+
 (defmethod mc:request-redraw ((host gtk4-editor-host) &optional damage-rects)
   (declare (ignore damage-rects))
   (let ((area (gtk4-host-drawing-area host)))
     (when area
-      ;; Replace with your binding's queue-draw call:
       (%gtk-widget-queue-draw area))))
 
 (defmethod mc:focus-host ((host gtk4-editor-host))
@@ -24,7 +34,8 @@
 (defmethod mc:set-host-dimensions :after ((host gtk4-editor-host) width height)
   (let ((morph (gtk4-host-morph host)))
     (when morph
-      (editor-handle-resize morph width height)
+      (%set-morph-extent-wh morph width height)
+      (bm:record-morph-damage morph)
       (mc:note-full-damage host width height)
       (mc:flush-damage host))))
 
@@ -41,6 +52,7 @@
 (defun %note-morph-damage (host morph &optional rect)
   (let ((w (mc:host-width host))
         (h (mc:host-height host)))
+    (bm:record-morph-damage morph)
     (if rect
         (let ((clamped (mc:clamp-damage-rect rect w h)))
           (when clamped
@@ -50,37 +62,39 @@
     (mc:flush-damage host)))
 
 (defun %make-gtk4-host-ops (host morph)
-  "Override clipboard and async save/discard hooks on top of standalone host-ops."
+  "Override clipboard and dialog hooks on top of standalone host-ops."
   (let ((base (make-standalone-host-ops morph)))
     (make-editor-host-ops
-     :confirm-discard (lambda ()
-                        (let ((buf (editor-morph-buffer morph)))
-                          (if (and buf (buffer-modified-p buf))
-                              (%gtk-confirm-discard-dialog (gtk4-host-window host) buf)
-                              t)))
-     :quit (lambda ()
-             (let ((app (gtk4-host-gtk-app host)))
-               (if app
-                   (%gtk-application-quit app)
-                   (host-quit base))))
-     :clipboard-get (lambda (callback)
-                      (%gtk-clipboard-read-text
-                       (gtk4-host-window host)
-                       (lambda (text)
-                         (funcall callback (or text "")))))
-     :clipboard-set (lambda (text)
-                      (%gtk-clipboard-write-text (gtk4-host-window host) (or text "")))
-     :open-dialog (lambda (callback)
-                    (%gtk-open-file-dialog (gtk4-host-window host) callback))
-     :save-dialog (lambda (&key initial-file callback)
-                    (let ((chosen (%gtk-save-file-dialog (gtk4-host-window host) initial-file)))
-                      (when callback
-                        (funcall callback chosen))
-                      chosen))
-     :about-dialog (lambda ()
-                     (%gtk-about-dialog (gtk4-host-window host)))
-     :steal-focus (lambda ()
-                    (mc:focus-host host)))))
+     :confirm-discard-fn (lambda (prompt)
+                           (let ((buf (editor-morph-buffer morph)))
+                             (if (and buf (buffer-modified-p buf))
+                                 (%gtk-confirm-discard-dialog (gtk4-host-window host) prompt)
+                                 t)))
+     :quit-fn (lambda ()
+                (let ((app (gtk4-host-gtk-app host)))
+                  (if app
+                      (%gtk-application-quit app)
+                      (host-quit base))))
+     :clipboard-get-fn (lambda (callback)
+                         (%gtk-clipboard-read-text
+                          (gtk4-host-window host)
+                          (lambda (text)
+                            (when callback
+                              (funcall callback (or text ""))))))
+     :clipboard-set-fn (lambda (text)
+                         (%gtk-clipboard-write-text (gtk4-host-window host) (or text "")))
+     :open-dialog-fn (lambda ()
+                       (%gtk-open-file-dialog (gtk4-host-window host)))
+     :save-dialog-fn (lambda (&key title initial-folder initial-file)
+                       (%gtk-save-file-dialog (gtk4-host-window host)
+                                               :title title
+                                               :initial-folder initial-folder
+                                               :initial-file initial-file))
+     :about-dialog-fn (lambda (spec)
+                        (%gtk-about-dialog (gtk4-host-window host) spec))
+     :steal-focus-fn (lambda (_morph)
+                       (declare (ignore _morph))
+                       (mc:focus-host host)))))
 
 (defun %gtk4-draw-frame (host cr width height)
   (mc:set-host-dimensions host width height)
@@ -89,35 +103,34 @@
     (let ((cairo:*context* cr))
       (if damage
           (mc:with-damage-clip (damage)
-            (render-editor-content morph width height))
-          (render-editor-content morph width height)))))
+            (render-editor-content morph))
+          (render-editor-content morph)))))
 
 (defun %install-morph-hooks (host morph)
   (setf (editor-morph-host-ops morph) (%make-gtk4-host-ops host morph))
-  (setf (on-editor-change morph)
-        (lambda (m)
+  (setf (%on-change-hook morph)
+        (lambda (m _buf)
+          (declare (ignore _buf))
           (%note-morph-damage host m)))
-  (setf (on-editor-cursor-move morph)
-        (lambda (m)
+  (setf (%on-cursor-move-hook morph)
+        (lambda (m _buf)
+          (declare (ignore _buf))
           (%note-morph-damage host m)))
-  (setf (on-editor-save morph)
+  (setf (%on-save-hook morph)
         (lambda (m buf)
           (%save-buffer-to-host m buf)
           (%sync-window-title host))))
 
 (defun run-gtk4-editor-shell (morph)
   "Create and run the standalone GTK4/Cairo editor window for MORPH."
-  (let* ((w (or (editor-morph-width morph) 800))
-         (h (or (editor-morph-height morph) 600))
-         (host (make-instance 'gtk4-editor-host
-                              :morph morph
-                              :width w
-                              :height h)))
-    (%install-morph-hooks host morph)
-    ;; Wire GtkApplication -> GtkWindow -> GtkDrawingArea + controllers here,
-    ;; calling %gtk4-draw-frame from the draw callback and %note-morph-damage
-    ;; after key/button/motion/scroll/resize handlers.
-    (%gtk-run-editor-application host morph w h)
-    0))
+  (multiple-value-bind (w h) (%morph-extent-wh morph :default-w 800 :default-h 600)
+    (let ((host (make-instance 'gtk4-editor-host
+                               :morph morph
+                               :width w
+                               :height h)))
+      (%set-morph-extent-wh morph w h)
+      (%install-morph-hooks host morph)
+      (%gtk-run-editor-application host morph w h)
+      0)))
 
 (set-standalone-shell #'run-gtk4-editor-shell)
