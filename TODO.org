@@ -1,23 +1,59 @@
 * GTK4 / Cairo Shell Bring-Up
+** Context
+   Keep =basic-editor-morph= and =basic-editor-morph/app= headless and free of
+   GTK4/GIR dependencies. Put the live window shell in an optional
+   =basic-editor-morph/gtk4= ASDF system and register it via
+   =set-standalone-shell=.
+
+** Files & Systems
+   - =basic-editor-morph= (core library, headless)
+     - =src/packages.lisp= — exports =make-standalone-host-ops=, =*standalone-shell-fn*=, =set-standalone-shell=, =run-standalone-editor-shell=, =main=
+     - =src/editor-morph.lisp= — morph state, hooks, viewport/layout helpers
+     - =src/host-protocol.lisp= — =editor-host-ops= struct and =host-*= callers
+     - =src/rendering.lisp= — =render-editor-content (morph)= and =editor-snapshot-png=
+   - =basic-editor-morph/app= (standalone CLI/headless dump)
+     - =src/gtk-host.lisp= — UTF-8 file helpers, =make-standalone-host-ops=, pluggable shell hook
+     - =src/main.lisp= — CLI arg loading, =%save-buffer-to-host=, =main=
+     - =scripts/build-app.sh= — builds =build/basic-editor-morph=
+   - =basic-editor-morph/gtk4= (to add / finish)
+     - =basic-editor-morph.asd= — add =basic-editor-morph/gtk4= depending on =basic-editor-morph=, =morphenator-core=, =cl-cairo2=, and local GTK4/GIR system
+     - =src/gtk-host-gtk4.lisp= — =gtk4-editor-host= subclass of =mc:display-host=, host-ops bridge, Cairo draw frame, and =%gtk-*= adapters
+
+** Exact Signatures & Gotchas
+   - =render-editor-content= takes 1 arg: =(morph)= (not width/height).
+   - Dimensions live on =(bm:extent morph)= (=bm:x= and =bm:y=), not =editor-morph-width=/=height=.
+   - Hook slot accessors are =%on-change-hook=, =%on-cursor-move-hook=, and =%on-save-hook=; their callbacks take =(morph buffer)=.
+   - =make-editor-host-ops= uses =*-fn= keywords (=:confirm-discard-fn=, =:quit-fn=, =:clipboard-get-fn=, =:clipboard-set-fn=, =:open-dialog-fn=, =:save-dialog-fn=, =:about-dialog-fn=, =:steal-focus-fn=).
+   - =%gtk-open-file-dialog= takes 1 arg: =(window)= (returns path or =nil=).
+   - =%gtk4-draw-frame= must bind =cairo:*context*= to a =cl-cairo2= context compatible with =mc:active-cairo-context=.
+   - Keep async clipboard/dialog callbacks on the GTK main/UI thread before calling =editor-paste= or =%save-buffer-to-host=.
+
+** Commands
+   - Run headless test suite: =./tests/run-tests.sh=
+   - Build standalone binary: =./scripts/build-app.sh=
+   - Smoke-test binary: =./build/basic-editor-morph README.org=
+   - Once =basic-editor-morph/gtk4= exists: load it from a desktop launch script (leave =scripts/build-app.sh= targeting =basic-editor-morph/app=).
+
 ** TODO Implement %gtk-* bridge for basic-editor-morph/gtk4 :gtk4:
-   Keep basic-editor-morph and basic-editor-morph/app headless; implement
-   these functions in the GTK4/GIR adapter layer.
 *** Window, Application & Focus
-- [ ] %gtk-run-editor-application (host morph width height)
-- [ ] %gtk-application-quit (app)
-- [ ] %gtk-window-set-title (window title)
-- [ ] %gtk-widget-queue-draw (drawing-area)
-- [ ] %gtk-widget-grab-focus (drawing-area)
+- [ ] =%gtk-run-editor-application (host morph width height)=
+- [ ] =%gtk-application-quit (app)=
+- [ ] =%gtk-window-set-title (window title)=
+- [ ] =%gtk-widget-queue-draw (drawing-area)=
+- [ ] =%gtk-widget-grab-focus (drawing-area)=
 *** Clipboard
-- [ ] %gtk-clipboard-read-text (window callback)
-- [ ] %gtk-clipboard-write-text (window text)
+- [ ] =%gtk-clipboard-read-text (window callback)=
+- [ ] =%gtk-clipboard-write-text (window text)=
 *** Dialogs
-- [ ] %gtk-confirm-discard-dialog (window prompt)
-- [ ] %gtk-open-file-dialog (window)
-- [ ] %gtk-save-file-dialog (window &key title initial-folder initial-file)
-- [ ] %gtk-about-dialog (window spec)
+- [ ] =%gtk-confirm-discard-dialog (window prompt)=
+- [ ] =%gtk-open-file-dialog (window)=
+- [ ] =%gtk-save-file-dialog (window &key title initial-folder initial-file)=
+- [ ] =%gtk-about-dialog (window spec)=
 *** Bring-Up Order
-- [ ] Stub dialogs and clipboard (in-memory string; discard -> t; dialogs -> nil)
+- [ ] Stub dialogs and clipboard (in-memory string; discard -> =t=; dialogs -> =nil=)
 - [ ] Verify draw, resize, title sync, and quit in a live GTK4 window
-- [ ] Wire keyboard, mouse, and scroll controllers into editor-handle-*
+- [ ] Wire keyboard, mouse, and scroll controllers into =editor-handle-*=
 - [ ] Replace clipboard and dialog stubs with async GTK4 implementations
+
+** Deferred (Later)
+   - Generic =morphenator-core= improvements (=src/packages.lisp=, =src/host.lisp=, =src/snapshot.lisp=, =tests/=)
