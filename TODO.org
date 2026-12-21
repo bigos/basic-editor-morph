@@ -32,6 +32,7 @@
    - =%gtk4-draw-frame= must bind =cairo:*context*= to a =cl-cairo2= context compatible with =mc:active-cairo-context=.
    - Keep async clipboard/dialog callbacks on the GTK main/UI thread before calling =editor-paste= or =%save-buffer-to-host=.
    - In =basic-editor-morph/gtk4-app=, keep =basic-editor-morph/app= listed before =basic-editor-morph/gtk4= in =:depends-on= so =set-standalone-shell= is defined before =gtk-host-gtk4.lisp= runs its top-level registration.
+   - =main= is exported from =basic-editor-morph= and reads =(uiop:command-line-arguments)= by default, so the =gtk4-app= entry point and =run-gtk4.sh --dev FILE= both work.
 
 ** Commands
    - Run headless test suite: =./tests/run-tests.sh=
@@ -51,9 +52,9 @@
 - [x] =%gtk-clipboard-write-text (window text)=
 *** Dialogs
 - [x] =%gtk-confirm-discard-dialog (window prompt callback)=
-- [x] =%gtk-open-file-dialog (window callback)=
+- [x] =%gtk-open-file-dialog (window callback &key title initial-folder)=
 - [x] =%gtk-save-file-dialog (window callback &key title initial-folder initial-file)=
-- [x] =%gtk-about-dialog (window spec)=
+- [x] =%gtk-about-dialog (parent spec)=
 *** Bring-Up Order
 - [x] Create and present the GTK4 window; bind Cairo drawing and resize handling
 - [x] Wire keyboard, mouse, and scroll controllers into =editor-handle-*=
@@ -61,9 +62,9 @@
 - [x] Verify resize, title sync, dialogs, clipboard, and quit in a live GTK4 window (initial draw/open verified with =~/.bashrc=)
 
 ** Follow-Up Polish
-- [ ] Guard =%save-buffer-to-host= so =buffer-file-path= and =buffer-modified-p= only update after =%write-file-utf8= succeeds
-- [ ] Forward modifier state from GTK4 scroll controller into =editor-handle-scroll=
-- [ ] Ensure =%gtk-confirm-discard-dialog= completes its callback if destroyed outside =close-request=
+- [x] Guard =%save-buffer-to-host= so =buffer-file-path= and =buffer-modified-p= only update after =%write-file-utf8= succeeds
+- [x] Forward modifier state from GTK4 scroll controller into =editor-handle-scroll=
+- [x] Ensure =%gtk-confirm-discard-dialog= completes its callback if destroyed outside =close-request=
 - [ ] Review =search-next= / =%find-prev= overlapping match and wraparound behavior
 
 ** Deferred (Later)
