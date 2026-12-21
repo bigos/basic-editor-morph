@@ -45,3 +45,12 @@
   :build-operation "program-op"
   :build-pathname "../build/basic-editor-morph"
   :entry-point "basic-editor-morph:main")
+
+(defsystem "basic-editor-morph/gtk4"
+  :description "GTK4/Cairo display-host adapter for basic-editor-morph."
+  :depends-on (#:basic-editor-morph
+               #:morphenator-core
+               #:cl-cairo2
+               #:cl-gtk4)
+  :pathname "src/"
+  :components ((:file "gtk-host-gtk4")))
