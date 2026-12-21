@@ -177,8 +177,8 @@
        (when (eql button 1)
          (setf (editor-morph-dragging-p morph) nil)
          (multiple-value-bind (s e) (buffer-selection-range buf)
+           (declare (ignore e))
            (unless s
-             (declare (ignore e))
              (buffer-clear-selection buf)))
          (bm:record-morph-damage morph))
        t)
