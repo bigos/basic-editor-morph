@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$ROOT_DIR/build"
+cd "$ROOT_DIR"
 
 sbcl --non-interactive \
      --eval '(require :asdf)' \

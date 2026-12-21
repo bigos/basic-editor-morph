@@ -6,11 +6,12 @@ BIN="$ROOT_DIR/build/basic-editor-morph"
 
 if [[ "${1-}" == "--dev" ]]; then
     shift
-    exec sbcl --noinform --non-interactive \
+    cd "$ROOT_DIR"
+    exec sbcl --non-interactive \
          --eval '(require :asdf)' \
          --eval "(push #P\"$ROOT_DIR/\" asdf:*central-registry*)" \
          --eval '(asdf:load-system "basic-editor-morph/gtk4-app")' \
-         --eval '(uiop:symbol-call :basic-editor-morph :main)' \
+         --eval "(basic-editor-morph:main)" \
          --end-toplevel-options "$@"
 fi
 
