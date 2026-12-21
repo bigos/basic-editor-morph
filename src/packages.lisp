@@ -6,8 +6,11 @@
   (:import-from #:defclass-std #:defclass/std)
   (:export
 
-   ;; Standalone app entry point
+   ;; Standalone app entry point & shell hook
    #:make-standalone-host-ops
+   #:*standalone-shell-fn*
+   #:set-standalone-shell
+   #:run-standalone-editor-shell
    #:main
 
    ;; Host protocol
@@ -118,4 +121,4 @@
 
    ;; Rendering
    #:render-editor-content
-   #:editor-snapshot-png))
+   #:editor-snapshot-png))[cite: 6]
