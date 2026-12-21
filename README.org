@@ -1,21 +1,2 @@
-* Readme
-** TODO
-Those "only remaining FFI items" are the 11 placeholder %gtk-* functions referenced inside the draft src/gtk-host-gtk4.lisp that have no definitions yet. Because basic-editor-morph itself doesn't depend on GTK4/GIR bindings, the adapter delegates OS/toolkit work to those names—so SBCL won't compile basic-editor-morph/gtk4 until you define them (either as thin wrappers over your GIR/GTK4 bindings or as no-op/stub functions while bringing up the window).
-*** Window, Application & Focus
-+ %gtk-run-editor-application (host morph width height) — creates the GtkApplication / GtkWindow / GtkDrawingArea, connects draw and input controllers (%gtk4-draw-frame, resize, keys, mouse, scroll), and starts the main loop.
-+ %gtk-application-quit (app) — quits the running GtkApplication when host-quit fires.
-+ %gtk-window-set-title (window title) — updates the window title bar (used by %sync-window-title).
-+ %gtk-widget-queue-draw (drawing-area) — schedules a redraw (called by mc:request-redraw).
-+ %gtk-widget-grab-focus (drawing-area) — moves keyboard focus to the editor widget (called by mc:focus-host).
-*** Clipboard
-+ %gtk-clipboard-read-text (window callback) — reads clipboard text and calls (funcall callback text).
-+ %gtk-clipboard-write-text (window text) — writes text to the system clipboard.
-*** Dialogs
-+ %gtk-confirm-discard-dialog (window prompt) — asks whether to discard unsaved changes; should return truthy/nil.
-+ %gtk-open-file-dialog (window) — picks a file path to open (or returns nil if cancelled).
-+ %gtk-save-file-dialog (window &key title initial-folder initial-file) — picks a destination path for saving.
-+ %gtk-about-dialog (window spec) — shows an About dialog.
-*** Simplest Bring-Up Order
-+ Stub the dialogs & clipboard first (e.g., return t for discard, nil for open/save dialogs, keep an in-memory string for clipboard) so you only have to write %gtk-run-editor-application + the 4 widget/window calls.
-+ Verify draw + resize + quit in a live window.
-+ Swap in real GTK4 clipboard and file/alert dialogs once keyboard and mouse routing feel right.
+* README
+file:~/Programming/Lisp/basic-editor-morph/TODO.org::1

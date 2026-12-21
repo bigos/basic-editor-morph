@@ -1,0 +1,23 @@
+* GTK4 / Cairo Shell Bring-Up
+** TODO Implement %gtk-* bridge for basic-editor-morph/gtk4 :gtk4:
+   Keep basic-editor-morph and basic-editor-morph/app headless; implement
+   these functions in the GTK4/GIR adapter layer.
+*** Window, Application & Focus
+- [ ] %gtk-run-editor-application (host morph width height)
+- [ ] %gtk-application-quit (app)
+- [ ] %gtk-window-set-title (window title)
+- [ ] %gtk-widget-queue-draw (drawing-area)
+- [ ] %gtk-widget-grab-focus (drawing-area)
+*** Clipboard
+- [ ] %gtk-clipboard-read-text (window callback)
+- [ ] %gtk-clipboard-write-text (window text)
+*** Dialogs
+- [ ] %gtk-confirm-discard-dialog (window prompt)
+- [ ] %gtk-open-file-dialog (window)
+- [ ] %gtk-save-file-dialog (window &key title initial-folder initial-file)
+- [ ] %gtk-about-dialog (window spec)
+*** Bring-Up Order
+- [ ] Stub dialogs and clipboard (in-memory string; discard -> t; dialogs -> nil)
+- [ ] Verify draw, resize, title sync, and quit in a live GTK4 window
+- [ ] Wire keyboard, mouse, and scroll controllers into editor-handle-*
+- [ ] Replace clipboard and dialog stubs with async GTK4 implementations
