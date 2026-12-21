@@ -23,7 +23,7 @@
            (last-line (min (editor-layout-row-count layout) (+ first-line vis-lines)))
            (focused-p (bm:morph-has-focus-p morph))
            (font-size (editor-morph-font-size morph))
-           (baseline-offset (bm:font-baseline-y font-size)))
+           (baseline-offset (%font-baseline-y font-size)))
       ;; Background & border
       (mc:set-rgba (or (bm:color morph) "white"))
       (cairo:rectangle 0 0 w h)
