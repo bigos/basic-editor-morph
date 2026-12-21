@@ -48,20 +48,22 @@
   (let ((len (length text))
         (qlen (length query)))
     (when (and (plusp qlen) (<= qlen len))
-      (let* ((limit (min (- len qlen) (1- (max 0 before))))
+      (let* ((clamped-before (max 0 (min before len)))
+             (limit (min (- len qlen) (1- clamped-before)))
              (hit (and (>= limit 0)
                        (search query text :end2 (+ limit qlen) :from-end t))))
         (or hit
-            (search query text :from-end t))))))
+            (when (< clamped-before len)
+              (search query text :from-end t)))))))
 
 (defun search-next (state buffer)
   "Select the next match of STATE's query in BUFFER (wrapping). Returns match start or NIL."
   (let* ((query (search-query state))
          (text (buffer-string buffer))
-         (anchor (or (search-last-match state)
-                     (buffer-cursor-pos buffer)
-                     0))
-         (start (if (search-last-match state) (1+ anchor) anchor))
+         (last (search-last-match state))
+         (start (if last
+                    (min (length text) (1+ last))
+                    (max 0 (min (or (buffer-cursor-pos buffer) 0) (length text)))))
          (pos (%find-next text query start)))
     (when pos
       (setf (search-last-match state) pos

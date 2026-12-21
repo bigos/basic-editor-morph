@@ -215,7 +215,6 @@
                   (lambda (event-controller)
                     (declare (ignore event-controller))
                     (%set-gtk-host-focus host nil)))))
-
 (defun %gtk-install-canvas-controllers (host canvas)
   (let ((morph (gtk4-host-morph host)))
     (let ((controller (gtk4:make-event-controller-motion)))
@@ -226,14 +225,20 @@
                       (editor-handle-mouse-motion morph x y))))
 
     (let ((controller (gtk4:make-event-controller-scroll
-                       :flags gtk4:+event-controller-scroll-flags-vertical+)))
+                       :flags (logior gtk4:+event-controller-scroll-flags-vertical+
+                                      gtk4:+event-controller-scroll-flags-horizontal+))))
       (gtk4:widget-add-controller canvas controller)
       (gtk4:connect controller "scroll"
                     (lambda (event-controller dx dy)
-                      (declare (ignore event-controller))
-                      (if (editor-handle-scroll morph dx dy)
-                          t
-                          nil))))
+                      (let* ((event (ignore-errors
+                                      (gtk4:event-controller-current-event event-controller)))
+                             (state (or (and event
+                                             (ignore-errors (gdk:event-modifier-state event)))
+                                        0))
+                             (mods (%gtk-key-modifiers state)))
+                        (if (editor-handle-scroll morph dx dy mods)
+                            t
+                            nil)))))
 
     (let ((controller (gtk4:make-gesture-click)))
       (setf (gtk4:gesture-single-button controller) 0)
@@ -267,6 +272,52 @@
                                    (= height host-height))
                         (mc:set-host-dimensions host width height)))
                     (%note-morph-damage host morph)))))
+
+(defun %gtk-confirm-discard-dialog (parent prompt callback)
+  (check-type callback function)
+  (let* ((dialog (gtk4:make-window))
+         (content (gtk4:make-box :orientation gtk4:+orientation-vertical+
+                                 :spacing 12))
+         (buttons (gtk4:make-box :orientation gtk4:+orientation-horizontal+
+                                 :spacing 8))
+         (message (gtk4:make-label))
+         (cancel (gtk4:make-button :label "Cancel"))
+         (discard (gtk4:make-button :label "Discard"))
+         (finished-p nil))
+    (flet ((finish (discard-p)
+             (unless finished-p
+               (setf finished-p t)
+               (funcall callback discard-p))))
+      (setf (gtk4:window-title dialog) "Unsaved Changes"
+            (gtk4:window-modal-p dialog) t
+            (gtk4:window-child dialog) content)
+      (when parent
+        (setf (gtk4:window-transient-for dialog) parent))
+      (setf (gtk4:label-label message) prompt)
+      (gtk4:box-append content message)
+      (gtk4:box-append buttons cancel)
+      (gtk4:box-append buttons discard)
+      (gtk4:box-append content buttons)
+      (gtk4:connect cancel "clicked"
+                    (lambda (button)
+                      (declare (ignore button))
+                      (finish nil)
+                      (gtk4:window-close dialog)))
+      (gtk4:connect discard "clicked"
+                    (lambda (button)
+                      (declare (ignore button))
+                      (finish t)
+                      (gtk4:window-close dialog)))
+      (gtk4:connect dialog "close-request"
+                    (lambda (window)
+                      (declare (ignore window))
+                      (finish nil)
+                      nil))
+      (gtk4:connect dialog "destroy"
+                    (lambda (widget)
+                      (declare (ignore widget))
+                      (finish nil)))
+      (gtk4:window-present dialog))))
 
 (defun %set-gtk-host-focus (host focused-p)
   (unless (eql (gtk4-host-focused-p host) focused-p)
@@ -486,48 +537,6 @@
                              (cffi:null-pointer)
                              (cffi:callback %gtk-save-file-dialog-func)
                              user-data))))
-
-(defun %gtk-confirm-discard-dialog (parent prompt callback)
-  (check-type callback function)
-  (let* ((dialog (gtk4:make-window))
-         (content (gtk4:make-box :orientation gtk4:+orientation-vertical+
-                                 :spacing 12))
-         (buttons (gtk4:make-box :orientation gtk4:+orientation-horizontal+
-                                 :spacing 8))
-         (message (gtk4:make-label))
-         (cancel (gtk4:make-button :label "Cancel"))
-         (discard (gtk4:make-button :label "Discard"))
-         (finished-p nil))
-    (flet ((finish (discard-p)
-             (unless finished-p
-               (setf finished-p t)
-               (funcall callback discard-p))))
-      (setf (gtk4:window-title dialog) "Unsaved Changes"
-            (gtk4:window-modal-p dialog) t
-            (gtk4:window-child dialog) content)
-      (when parent
-        (setf (gtk4:window-transient-for dialog) parent))
-      (setf (gtk4:label-label message) prompt)
-      (gtk4:box-append content message)
-      (gtk4:box-append buttons cancel)
-      (gtk4:box-append buttons discard)
-      (gtk4:box-append content buttons)
-      (gtk4:connect cancel "clicked"
-                    (lambda (button)
-                      (declare (ignore button))
-                      (finish nil)
-                      (gtk4:window-close dialog)))
-      (gtk4:connect discard "clicked"
-                    (lambda (button)
-                      (declare (ignore button))
-                      (finish t)
-                      (gtk4:window-close dialog)))
-      (gtk4:connect dialog "close-request"
-                    (lambda (window)
-                      (declare (ignore window))
-                      (finish nil)
-                      nil))
-      (gtk4:window-present dialog))))
 
 (defun %gtk-about-dialog (parent spec)
   (let ((dialog (gtk4:make-about-dialog)))
