@@ -11,6 +11,14 @@
         (when (< start end)
           (values (- start row-home) (- end row-home)))))))
 
+(defun %morph-has-focus-p (morph)
+  (let ((world (bm:morph-target-world morph)))
+    (and world
+         (let ((focus-fn (find-symbol "WORLD-KEYBOARD-FOCUS" :basic-morphenator)))
+           (and focus-fn
+                (fboundp focus-fn)
+                (eq (funcall focus-fn world) morph))))))
+
 (defun render-editor-content (morph)
   (multiple-value-bind (w h status-h gutter-w pad-x pad-y body-h inner-w inner-h char-w line-h)
       (%editor-viewport-metrics morph)
@@ -21,7 +29,7 @@
            (first-col (editor-morph-first-col morph))
            (vis-lines (max 1 (ceiling inner-h (max 1 line-h))))
            (last-line (min (editor-layout-row-count layout) (+ first-line vis-lines)))
-           (focused-p (bm:morph-has-focus-p morph))
+           (focused-p (%morph-has-focus-p morph))
            (font-size (editor-morph-font-size morph))
            (baseline-offset (%font-baseline-y font-size)))
       ;; Background & border
