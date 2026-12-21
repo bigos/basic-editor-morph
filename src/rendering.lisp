@@ -1,5 +1,8 @@
 (in-package #:basic-editor-morph)
 
+(defun %font-baseline-y (size)
+  (max 1 (round (* size 0.8))))
+
 (defun %selection-range-on-row (buf row-home row-end)
   (multiple-value-bind (sel-s sel-e) (buffer-selection-range buf)
     (when sel-s
