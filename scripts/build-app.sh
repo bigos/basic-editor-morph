@@ -7,5 +7,5 @@ mkdir -p "$ROOT_DIR/build"
 sbcl --non-interactive \
      --eval '(require :asdf)' \
      --eval "(push #P\"$ROOT_DIR/\" asdf:*central-registry*)" \
-     --eval '(asdf:load-system "basic-editor-morph/app")' \
-     --eval '(asdf:make "basic-editor-morph/app")'
+     --eval '(asdf:load-system "basic-editor-morph/gtk4-app")' \
+     --eval '(asdf:make "basic-editor-morph/gtk4-app")'
