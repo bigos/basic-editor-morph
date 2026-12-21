@@ -52,9 +52,9 @@
    #:visual-row-ends-with-newline-p
    #:editor-layout
    #:compute-editor-layout
-   #:layout-rows
-   #:layout-row-count
-   #:layout-max-col
+   #:editor-layout-rows
+   #:editor-layout-row-count
+   #:editor-layout-max-col
    #:layout-row-at-index
    #:layout-row-for-pos
    #:pos-to-row-col
