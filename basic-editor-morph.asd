@@ -1,0 +1,36 @@
+(defsystem "basic-editor-morph"
+  :version "0.1.0"
+  :author "Jacek Podkanski <https://github.com/bigos>"
+  :license "Unlicense"
+  :description "Multi-line embeddable text editor morph built on basic-morphenator."
+  :depends-on (#:morphenator-core
+               #:basic-morphenator
+               #:sycamore
+               #:defclass-std)
+  :pathname "src/"
+  :serial t
+  :components ((:file "packages")
+               (:file "host-protocol")
+               (:file "buffer")
+               (:file "layout")
+               (:file "search")
+               (:file "editor-morph")
+               (:file "events")
+               (:file "rendering"))
+  :in-order-to ((test-op (test-op "basic-editor-morph/tests"))))
+
+(defsystem "basic-editor-morph/tests"
+  :description "Tests for basic-editor-morph"
+  :depends-on (#:basic-editor-morph #:fiveam)
+  :pathname "tests/"
+  :serial t
+  :components ((:file "test-packages")
+               (:file "buffer-tests")
+               (:file "layout-search-tests")
+               (:file "morph-event-tests")
+               (:file "snapshot-tests"))
+  :perform (test-op (op c)
+                    (uiop:symbol-call :fiveam :run!
+                                      (uiop:find-symbol*
+                                       :basic-editor-morph-suite
+                                       :basic-editor-morph-test))))
