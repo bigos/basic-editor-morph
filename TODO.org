@@ -73,7 +73,7 @@
 - [x] Guard =%save-buffer-to-host= so =buffer-file-path= and =buffer-modified-p= only update after =%write-file-utf8= succeeds
 - [x] Forward modifier state from GTK4 scroll controller into =editor-handle-scroll=
 - [x] Ensure =%gtk-confirm-discard-dialog= completes its callback if destroyed outside =close-request=
-- [ ] Review =search-next= / =%find-prev= overlapping match and wraparound behavior
+- [x] Review =search-next= / =%find-prev= overlapping match and wraparound behavior
 
 ** Deferred (Later)
    - Generic =morphenator-core= improvements (=src/packages.lisp=, =src/host.lisp=, =src/snapshot.lisp=, =tests/=)
