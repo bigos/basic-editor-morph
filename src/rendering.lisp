@@ -12,12 +12,7 @@
           (values (- start row-home) (- end row-home)))))))
 
 (defun %morph-has-focus-p (morph)
-  (let ((world (bm:morph-target-world morph)))
-    (and world
-         (let ((focus-fn (find-symbol "WORLD-KEYBOARD-FOCUS" :basic-morphenator)))
-           (and focus-fn
-                (fboundp focus-fn)
-                (eq (funcall focus-fn world) morph))))))
+  (bm:morph-has-focus-p morph))
 
 (defun render-editor-content (morph)
   (multiple-value-bind (w h status-h gutter-w pad-x pad-y body-h inner-w inner-h char-w line-h)
