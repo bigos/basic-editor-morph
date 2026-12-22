@@ -567,7 +567,7 @@
           (%note-morph-damage host m)))
   (setf (%on-save-hook morph)
         (lambda (m buf)
-          (%save-buffer-to-host
+          (basic-editor-morph-app::%save-buffer-to-host
            m buf
            (lambda (_path)
              (declare (ignore _path))
