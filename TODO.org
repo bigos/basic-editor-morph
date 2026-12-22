@@ -3,23 +3,28 @@
    Keep =basic-editor-morph= and =basic-editor-morph/app= headless and free of
    GTK4/GIR dependencies. Put the live window shell in the optional
    =basic-editor-morph/gtk4= ASDF system, register it via
-   =set-standalone-shell=, and build the standalone GTK4 executable through
-   =basic-editor-morph/gtk4-app=.
+   =basic-editor-morph-app:set-standalone-shell=, and build the standalone GTK4
+   executable through =basic-editor-morph/gtk4-app=.
 
 ** Files & Systems
    - =basic-editor-morph= (core library, headless)
-     - =src/packages.lisp= — exports =make-standalone-host-ops=, =*standalone-shell-fn*=, =set-standalone-shell=, =run-standalone-editor-shell=, =main=
-     - =src/editor-morph.lisp= — morph state, hooks, viewport/layout helpers
+     - =src/packages.lisp= — defines the =basic-editor-morph= package (buffer,
+       host protocol, layout, search, morph, events, rendering exports); app-layer
+       symbols are NOT exported from here
      - =src/host-protocol.lisp= — =editor-host-ops= struct and =host-*= callers
+     - =src/editor-morph.lisp= — morph state, hooks, viewport/layout helpers
      - =src/rendering.lisp= — =render-editor-content (morph)= and =editor-snapshot-png=
    - =basic-editor-morph/app= (standalone host helpers & entry point, headless)
-     - =src/gtk-host.lisp= — UTF-8 file helpers, =make-standalone-host-ops=, pluggable shell hook
+     - =src/gtk-host.lisp= — defines the =basic-editor-morph-app= package
+       (exports =make-standalone-host-ops=, =*standalone-shell-fn*=,
+       =set-standalone-shell=, =run-standalone-editor-shell=, =main=); UTF-8 file
+       helpers, =make-standalone-host-ops=, pluggable shell hook
      - =src/main.lisp= — CLI arg loading, =%save-buffer-to-host=, =main=
    - =basic-editor-morph/gtk4= (optional GTK4 shell)
      - =basic-editor-morph.asd= — optional system depends on =basic-editor-morph=, =cl-cairo2=, =cl-gdk4=, and =cl-gtk4=
      - =src/gtk-host-gtk4.lisp= — =gtk4-editor-host= subclass of =mc:display-host=, host-ops bridge, Cairo draw frame, GTK controllers, clipboard, and dialogs
    - =basic-editor-morph/gtk4-app= (standalone GTK4 executable)
-     - =basic-editor-morph.asd= — depends on =basic-editor-morph/app= before =basic-editor-morph/gtk4=, dumps =build/basic-editor-morph= with entry point =basic-editor-morph:main=
+     - =basic-editor-morph.asd= — depends on =basic-editor-morph/app= before =basic-editor-morph/gtk4=, dumps =build/basic-editor-morph= with entry point =basic-editor-morph-app:main=
      - =scripts/build-app.sh= — builds =basic-editor-morph/gtk4-app= into =build/basic-editor-morph=
      - =scripts/run-gtk4.sh= — runs =build/basic-editor-morph= (or loads =basic-editor-morph/gtk4-app= with =--dev=)
 
@@ -32,7 +37,8 @@
    - =%gtk4-draw-frame= must bind =cairo:*context*= to a =cl-cairo2= context compatible with =mc:active-cairo-context=.
    - Keep async clipboard/dialog callbacks on the GTK main/UI thread before calling =editor-paste= or =%save-buffer-to-host=.
    - In =basic-editor-morph/gtk4-app=, keep =basic-editor-morph/app= listed before =basic-editor-morph/gtk4= in =:depends-on= so =set-standalone-shell= is defined before =gtk-host-gtk4.lisp= runs its top-level registration.
-   - =main= is exported from =basic-editor-morph= and reads =(uiop:command-line-arguments)= by default, so the =gtk4-app= entry point and =run-gtk4.sh --dev FILE= both work.
+   - =main=, =make-standalone-host-ops=, =*standalone-shell-fn*=, =set-standalone-shell=, and =run-standalone-editor-shell= are exported from =basic-editor-morph-app= (defined in =gtk-host.lisp= / =main.lisp=), not from core =basic-editor-morph=.
+   - =main= is exported from =basic-editor-morph-app= and reads =(uiop:command-line-arguments)= by default, so the =gtk4-app= entry point and =run-gtk4.sh --dev FILE= both work.
 
 ** Commands
    - Run headless test suite: =./tests/run-tests.sh=
