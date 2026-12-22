@@ -1,4 +1,4 @@
-(in-package #:basic-editor-morph)
+(in-package #:basic-editor-morph-app)
 
 (defun %save-buffer-to-host (morph buf &optional on-complete)
   (let* ((ops (editor-morph-host-ops morph))
@@ -34,7 +34,7 @@
       (buffer-set-text (editor-morph-buffer morph)
                        (%read-file-utf8 file-arg)
                        :file-path (namestring (truename file-arg))))
-    (setf (%on-save-hook morph)
+    (setf (basic-editor-morph::%on-save-hook morph)
           (lambda (m buf)
             (%save-buffer-to-host m buf)))
     (run-standalone-editor-shell morph)))

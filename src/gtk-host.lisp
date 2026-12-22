@@ -1,4 +1,13 @@
-(in-package #:basic-editor-morph)
+(defpackage #:basic-editor-morph-app
+  (:use #:cl #:basic-editor-morph)
+  (:export
+   #:make-standalone-host-ops
+   #:*standalone-shell-fn*
+   #:set-standalone-shell
+   #:run-standalone-editor-shell
+   #:main))
+
+(in-package #:basic-editor-morph-app)
 
 (defparameter *standalone-shell-fn* nil
   "Optional function (lambda (morph) ...) invoked by RUN-STANDALONE-EDITOR-SHELL.")

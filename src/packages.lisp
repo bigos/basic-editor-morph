@@ -2,16 +2,10 @@
   (:use #:cl)
   (:local-nicknames (#:bm #:basic-morphenator)
                     (#:mc #:morphenator-core)
-                    (#:sy #:sycamore))
+                    (#:sy #:sycamore)
+                    (#:app #:basic-editor-morph-app))
   (:import-from #:defclass-std #:defclass/std)
   (:export
-
-   ;; Standalone app entry point & shell hook
-   #:make-standalone-host-ops
-   #:*standalone-shell-fn*
-   #:set-standalone-shell
-   #:run-standalone-editor-shell
-   #:main
 
    ;; Host protocol
    #:editor-host-ops
