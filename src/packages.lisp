@@ -2,8 +2,7 @@
   (:use #:cl)
   (:local-nicknames (#:bm #:basic-morphenator)
                     (#:mc #:morphenator-core)
-                    (#:sy #:sycamore)
-                    (#:app #:basic-editor-morph-app))
+                    (#:sy #:sycamore))
   (:import-from #:defclass-std #:defclass/std)
   (:export
 

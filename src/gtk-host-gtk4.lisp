@@ -585,4 +585,4 @@
       (%install-morph-hooks host morph)
       (%gtk-run-editor-application host morph width height))))
 
-(app:set-standalone-shell #'run-gtk4-editor-shell)
+(basic-editor-morph-app:set-standalone-shell #'run-gtk4-editor-shell)
