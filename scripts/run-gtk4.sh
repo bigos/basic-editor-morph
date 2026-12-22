@@ -11,7 +11,7 @@ if [[ "${1-}" == "--dev" ]]; then
          --eval '(require :asdf)' \
          --eval "(push #P\"$ROOT_DIR/\" asdf:*central-registry*)" \
          --eval '(asdf:load-system "basic-editor-morph/gtk4-app")' \
-         --eval "(basic-editor-morph:main)" \
+         --eval '(basic-editor-morph-app:main)' \
          --end-toplevel-options "$@"
 fi
 
