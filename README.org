@@ -52,7 +52,10 @@ The existing standalone app build remains separate:
 
 - =basic-editor-morph=: headless editor model, host-operation protocol, event
   handling, layout, and rendering.
-- =basic-editor-morph/app=: file helpers and standalone entry point.
+- =basic-editor-morph/app=: file helpers and standalone entry point. Its code
+  lives in the =basic-editor-morph-app= package (=main=,
+  =set-standalone-shell=, =make-standalone-host-ops=, and friends), which is
+  not exported from the core =basic-editor-morph= package.
 - =basic-editor-morph/gtk4=: optional GTK4/Cairo window and host adapter. GTK
   dialogs and clipboard reads use callbacks so GTK's event loop remains
   responsive.
