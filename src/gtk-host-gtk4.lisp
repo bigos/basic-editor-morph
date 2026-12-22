@@ -1,5 +1,20 @@
 (in-package #:basic-editor-morph)
 
+;;; The editor tracks damage in two places on purpose:
+;;;
+;;; - MC:NOTE-DAMAGE / MC:FLUSH-DAMAGE push rects into MC:DISPLAY-HOST's queue and
+;;;   set MC:ACTIVE-DAMAGE-RECTS for the duration of the REQUEST-REDRAW call.  The
+;;;   editor uses these for the standard host-protocol contract.
+;;;
+;;; - PENDING-DAMAGE / PENDING-FULL-REDRAW-P are the async bridge.  GTK's
+;;;   REQUEST-REDRAW only queues a draw (GTK4:WIDGET-QUEUE-DRAW); the actual draw
+;;;   callback runs later.  By that time MC:ACTIVE-DAMAGE-RECTS has been restored
+;;;   by MC:FLUSH-DAMAGE's UNWIND-PROTECT, so the rects live here until the draw
+;;;   frame consumes them.
+;;;
+;;; Don't replace PENDING-DAMAGE with MC:PENDING-DAMAGE — that reads the queue
+;;; that MC:FLUSH-DAMAGE has already consumed.
+
 (defclass gtk4-editor-host (mc:display-host)
   ((morph :initarg :morph :accessor gtk4-host-morph)
    (gtk-app :initform nil :accessor gtk4-host-gtk-app)
