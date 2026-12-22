@@ -39,6 +39,8 @@
    - In =basic-editor-morph/gtk4-app=, keep =basic-editor-morph/app= listed before =basic-editor-morph/gtk4= in =:depends-on= so =set-standalone-shell= is defined before =gtk-host-gtk4.lisp= runs its top-level registration.
    - =main=, =make-standalone-host-ops=, =*standalone-shell-fn*=, =set-standalone-shell=, and =run-standalone-editor-shell= are exported from =basic-editor-morph-app= (defined in =gtk-host.lisp= / =main.lisp=), not from core =basic-editor-morph=.
    - =main= is exported from =basic-editor-morph-app= and reads =(uiop:command-line-arguments)= by default, so the =gtk4-app= entry point and =run-gtk4.sh --dev FILE= both work.
+   - =:local-nicknames= in =packages.lisp= resolves eagerly on SBCL 2.6.11, so it cannot nickname a package defined in a later system (=basic-editor-morph-app= is created by =gtk-host.lisp= in =app=). Use the fully-qualified =basic-editor-morph-app:= prefix in =gtk-host-gtk4.lisp= instead of an =app:= nickname.
+   - =basic-editor-morph-app::%save-buffer-to-host= (in =gtk-host-gtk4.lisp='s =%install-morph-hooks=) is the one cross-system internal reference; =%save-buffer-to-host= is internal to =basic-editor-morph-app= and lives in =main.lisp=. Qualify it with a double colon.
 
 ** Commands
    - Run headless test suite: =./tests/run-tests.sh=
