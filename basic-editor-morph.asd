@@ -60,4 +60,4 @@
                #:basic-editor-morph/gtk4)
   :build-operation "program-op"
   :build-pathname "build/basic-editor-morph"
-  :entry-point "basic-editor-morph:main")
+  :entry-point "basic-editor-morph-app:main")
