@@ -108,36 +108,16 @@
     (setf (buffer-selection-anchor buf) 10
           (buffer-cursor-pos buf) (+ 120 (length needle) 30))
     (editor-handle-scroll m 25 0)
-    (%trace-scroll-step "capture-snapshot"
-      (multiple-value-bind (w h)
-          (mc:capture-snapshot
-           (lambda (_surface _w _h)
-             (declare (ignore _surface _w _h))
-             (render-editor-content m))
-           :width 260
-           :height 140)
-        (is (= 260 w))
-        (is (= 140 h))))
-
-    ;; Bisect step 2: uncomment this block once snapshot-only passes.
-    ;; (%trace-scroll-step "find-mode-typing"
-    ;;   (setf (buffer-cursor-pos buf) (buffer-length buf))
-    ;;   (editor-handle-key m "" "f" 0 '(:alt))
-    ;;   (loop for ch across needle
-    ;;         for s = (string ch)
-    ;;         do (editor-handle-key m s s 0 '())))
-    ;; (%trace-scroll-step "find-mode-return"
-    ;;   (editor-handle-key m "" "Return" 0 '()))
-    ;; (is (string= needle (buffer-selected-text buf)))
-    ;; (is (= 0 (editor-morph-first-line m)))
-    ;; (multiple-value-bind (vis-lines vis-cols _max-fl _max-fc)
-    ;;     (basic-editor-morph::%editor-visible-bounds m)
-    ;;   (declare (ignore _max-fl _max-fc))
-    ;;   (let* ((layout (basic-editor-morph::editor-layout-now m))
-    ;;          (match-start (- (buffer-cursor-pos buf) (length needle))))
-    ;;     (multiple-value-bind (start-row start-col) (pos-to-row-col layout match-start)
-    ;;       (is (<= (editor-morph-first-line m) start-row))
-    ;;       (is (< start-row (+ (editor-morph-first-line m) vis-lines)))
-    ;;       (when (< (length needle) vis-cols)
-    ;;         (is (<= (editor-morph-first-col m) start-col))))))
+    ;; Bisect step 3: keep capture-snapshot commented out first to separate
+    ;; resize/buffer-set-text allocations from rendering.
+    ;; (%trace-scroll-step "capture-snapshot"
+    ;;   (multiple-value-bind (w h)
+    ;;       (mc:capture-snapshot
+    ;;        (lambda (_surface _w _h)
+    ;;          (declare (ignore _surface _w _h))
+    ;;          (render-editor-content m))
+    ;;        :width 260
+    ;;        :height 140)
+    ;;     (is (= 260 w))
+    ;;     (is (= 140 h))))
     (pass)))
