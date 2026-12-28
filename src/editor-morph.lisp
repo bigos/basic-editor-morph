@@ -15,7 +15,8 @@
    (cached-layout :std nil :accessor %editor-cached-layout)
    (on-change :std nil :accessor %on-change-hook)
    (on-cursor-move :std nil :accessor %on-cursor-move-hook)
-   (on-save :std nil :accessor %on-save-hook)))
+   (on-save :std nil :accessor %on-save-hook)
+   (on-open :std nil :accessor %on-open-hook)))
 
 (defmethod initialize-instance :after ((morph basic-editor-morph)
                                        &key (buffer nil buffer-p)
@@ -55,6 +56,32 @@
     (let ((fn (%on-save-hook morph)))
       (when (functionp fn)
         (funcall fn morph buffer)))))
+
+(defgeneric on-editor-open (morph buffer)
+  (:method ((morph basic-editor-morph) buffer)
+    (let ((fn (%on-open-hook morph)))
+      (when (functionp fn)
+        (funcall fn morph buffer)))))
+
+(defun editor-open (morph)
+  (on-editor-open morph (editor-morph-buffer morph)))
+
+(defun editor-save (morph)
+  (on-editor-save morph (editor-morph-buffer morph)))
+
+(defun editor-save-as (morph)
+  (let ((buf (editor-morph-buffer morph))
+        (ops (editor-morph-host-ops morph)))
+    (host-save-dialog
+     ops
+     (lambda (path)
+       (when path
+         (setf (buffer-file-path buf) path)
+         (on-editor-save morph buf)))
+     :title "Save As"
+     :initial-file (or (and (buffer-file-path buf)
+                            (file-namestring (pathname (buffer-file-path buf))))
+                       "untitled.txt"))))
 
 (defun %invalidate-editor-layout (morph)
   (setf (%editor-cached-layout morph) nil))
