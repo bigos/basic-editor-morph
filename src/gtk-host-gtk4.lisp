@@ -344,12 +344,16 @@
     (gtk4:connect window "close-request"
                   (lambda (widget)
                     (declare (ignore widget))
-                    (let ((buf (editor-morph-buffer (gtk4-host-morph host))))
-                      (if (and (buffer-modified-p buf)
+                    (let* ((morph (gtk4-host-morph host))
+                           (buf (and morph (editor-morph-buffer morph)))
+                           (ops (and morph (editor-morph-host-ops morph))))
+                      (if (and buf
+                               ops
+                               (buffer-modified-p buf)
                                (not (gtk4-host-close-approved-p host)))
                           (progn
-                            (%gtk-confirm-discard-dialog
-                             window
+                            (host-confirm-discard
+                             ops
                              "Discard unsaved changes?"
                              (lambda (discard-p)
                                (when discard-p
