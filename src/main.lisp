@@ -8,16 +8,17 @@
                      (when path
                        (handler-case
                            (let ((result (%write-file-utf8 path (buffer-string buf))))
-                             (setf (buffer-file-path buf) result
-                                   (buffer-modified-p buf) nil)
-                             result)
+                             (when result
+                               (setf (buffer-file-path buf) result
+                                     (buffer-modified-p buf) nil)
+                               result))
                          (error (err)
                            (format *error-output*
                                    "~&[basic-editor-morph] Failed to save ~A: ~A~%"
                                    path
                                    err)
                            nil)))))
-               (when on-complete
+               (when (and saved-path on-complete)
                  (funcall on-complete saved-path))
                saved-path)))
       (if existing
