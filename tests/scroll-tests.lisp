@@ -45,6 +45,7 @@
 
     ;; :trim mode scrolls horizontally via dx and Shift+wheel, clamped to max-first-col.
     (setf (editor-morph-wrap-mode m) :trim)
+    (basic-editor-morph::%invalidate-editor-layout m)
     (multiple-value-bind (_vis-lines _vis-cols _max-fl max-fc)
         (basic-editor-morph::%editor-visible-bounds m)
       (declare (ignore _vis-lines _vis-cols _max-fl))
@@ -69,6 +70,7 @@
     (setf (editor-morph-wrap-mode m) :trim)
     (editor-handle-resize m 360 220)
     (buffer-set-text buf (format nil "~{~A~^~%~}" lines))
+    (basic-editor-morph::%invalidate-editor-layout m)
     (setf (buffer-cursor-pos buf) 0)
     (editor-handle-scroll m 40 15)
     (is (> (editor-morph-first-line m) 0))
