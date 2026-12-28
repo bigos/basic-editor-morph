@@ -19,6 +19,8 @@
 (defvar *gtk4-host-id-counter* 0)
 (defvar *gtk4-async-callbacks* (make-hash-table :test #'eql))
 (defvar *gtk4-async-callback-counter* 0)
+(defvar *gtk4-dialog-labels* (make-hash-table :test #'eql))
+(defvar *gtk4-dialog-label-counter* 0)
 
 (defun %register-gtk4-host (host)
   (let ((id (incf *gtk4-host-id-counter*)))
@@ -36,6 +38,15 @@
          (callback (gethash id *gtk4-async-callbacks*)))
     (remhash id *gtk4-async-callbacks*)
     callback))
+
+(defun %register-gtk4-dialog-label (morph)
+  (let ((id (incf *gtk4-dialog-label-counter*)))
+    (setf (gethash id *gtk4-dialog-labels*) morph)
+    id))
+
+(defun %drop-gtk4-dialog-label (id)
+  (when id
+    (remhash id *gtk4-dialog-labels*)))
 
 (defun %morph-extent-wh (morph &key (default-w 480) (default-h 260))
   (let ((ext (bm:extent morph)))
@@ -169,6 +180,30 @@
                   "~&[basic-editor-morph] GTK draw callback failed: ~A~%"
                   err))))))
 
+(cffi:defcallback %gtk4-dialog-label-draw-func :void ((area :pointer)
+                                                      (cr :pointer)
+                                                      (width :int)
+                                                      (height :int)
+                                                      (user-data :pointer))
+  (declare (ignore area))
+  (let ((label (gethash (cffi:pointer-address user-data) *gtk4-dialog-labels*)))
+    (when label
+      (handler-case
+          (let ((cairo:*context*
+                  (make-instance 'cairo:context
+                                 :pointer cr
+                                 :width width
+                                 :height height
+                                 :pixel-based-p nil))
+                (ext (bm:ensure-extent label)))
+            (setf (bm:x ext) width
+                  (bm:y ext) height)
+            (bm:render label))
+        (error (err)
+          (format *error-output*
+                  "~&[basic-editor-morph] GTK dialog label draw failed: ~A~%"
+                  err))))))
+
 (defun %gtk-key-entered-text (keyval)
   (let ((codepoint (gdk:keyval-to-unicode keyval)))
     (if (and (integerp codepoint)
@@ -278,21 +313,32 @@
                                  :spacing 12))
          (buttons (gtk4:make-box :orientation gtk4:+orientation-horizontal+
                                  :spacing 8))
-         (message (gtk4:make-label))
+         (message-area (gtk4:make-drawing-area))
+         (message-morph (make-instance 'bm:label-morph
+                                       :contents prompt
+                                       :font '(:family "Ubuntu Mono" :size 15 :color "black")
+                                       :color nil
+                                       :extent (make-instance 'bm:extent :x 360 :y 40)))
+         (label-id (%register-gtk4-dialog-label message-morph))
          (cancel (gtk4:make-button :label "Cancel"))
          (discard (gtk4:make-button :label "Discard"))
          (finished-p nil))
     (flet ((finish (discard-p)
              (unless finished-p
                (setf finished-p t)
+               (%drop-gtk4-dialog-label label-id)
                (funcall callback discard-p))))
       (setf (gtk4:window-title dialog) "Unsaved Changes"
             (gtk4:window-modal-p dialog) t
-            (gtk4:window-child dialog) content)
+            (gtk4:window-child dialog) content
+            (gtk4:widget-size-request message-area) (list 360 40)
+            (gtk4:drawing-area-draw-func message-area)
+            (list (cffi:callback %gtk4-dialog-label-draw-func)
+                  (cffi:make-pointer label-id)
+                  (cffi:null-pointer)))
       (when parent
         (setf (gtk4:window-transient-for dialog) parent))
-      (setf (gtk4:label-label message) prompt)
-      (gtk4:box-append content message)
+      (gtk4:box-append content message-area)
       (gtk4:box-append buttons cancel)
       (gtk4:box-append buttons discard)
       (gtk4:box-append content buttons)
