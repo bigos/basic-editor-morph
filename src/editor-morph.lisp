@@ -269,6 +269,13 @@
   (bm:record-morph-damage morph)
   (editor-morph-wrap-mode morph))
 
+(defmethod (setf editor-morph-wrap-mode) :after (value (morph basic-editor-morph))
+  (declare (ignore value))
+  (when (eq (editor-morph-wrap-mode morph) :wrap)
+    (setf (editor-morph-first-col morph) 0))
+  (%invalidate-editor-layout morph)
+  (%clamp-scroll-offsets morph))
+
 (defun editor-copy (morph)
   (let ((selected (buffer-selected-text (editor-morph-buffer morph))))
     (when selected
