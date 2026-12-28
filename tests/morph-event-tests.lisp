@@ -120,3 +120,46 @@
     (is (= 1 (length saves)))
     (is (eq m (car (first saves))))
     (is (eq buf (cdr (first saves))))))
+
+(test ctrl-o-invokes-on-editor-open-hook
+  (let* ((m (make-instance 'basic-editor-morph))
+         (buf (editor-morph-buffer m))
+         (opens '()))
+    (setf (basic-editor-morph::%on-open-hook m)
+          (lambda (morph buffer)
+            (push (cons morph buffer) opens)))
+    (is-true (editor-handle-key m "" "o" 0 '(:ctrl)))
+    (is (= 1 (length opens)))
+    (is (eq m (car (first opens))))
+    (is (eq buf (cdr (first opens))))))
+
+(test save-as-updates-file-path-and-calls-save-hook
+      (let* ((saved-paths '())
+             (dialog-title nil)
+             (ops (make-editor-host-ops
+                   :save-dialog-fn (lambda (cb &key title initial-folder initial-file)
+                                     (declare (ignore initial-folder initial-file))
+                                     (setf dialog-title title)
+                                     (funcall cb "/tmp/renamed-note.txt"))))
+             (m (make-instance 'basic-editor-morph :host-ops ops)))
+        (setf (basic-editor-morph::%on-save-hook m)
+              (lambda (_morph buffer)
+                (push (buffer-file-path buffer) saved-paths)))
+        (is-true (editor-handle-key m "" "s" 0 '(:ctrl :shift)))
+        (is (string= "Save As" dialog-title))
+        (is (string= "/tmp/renamed-note.txt"
+                     (buffer-file-path (editor-morph-buffer m))))
+        (is (equal '("/tmp/renamed-note.txt") saved-paths))))
+
+(test save-as-cancelled-dialog-does-not-save
+  (let* ((buf (make-editor-buffer :text "hello" :file-path "/tmp/orig.txt"))
+         (saved-count 0)
+         (ops (make-editor-host-ops
+               :save-dialog-fn (lambda (cb &key &allow-other-keys)
+                                 (funcall cb nil))))
+         (m (make-instance 'basic-editor-morph :buffer buf :host-ops ops)))
+    (setf (basic-editor-morph::%on-save-hook m)
+          (lambda (_morph _buffer) (incf saved-count)))
+    (editor-save-as m)
+    (is (string= "/tmp/orig.txt" (buffer-file-path buf)))
+    (is (= 0 saved-count))))
