@@ -264,3 +264,14 @@
       (push (%snapshot-buffer buffer) (buffer-undo-stack buffer))
       (%restore-snapshot buffer next)
       t)))
+
+(defun buffer-mark-saved (buffer)
+  "Record that BUFFER's current text is on disk.
+Every undo and redo state now differs from the file, so mark them modified."
+  (flet ((dirty (snap)
+           (let ((copy (copy-list snap)))
+             (setf (getf copy :modified-p) t)
+             copy)))
+    (setf (buffer-undo-stack buffer) (mapcar #'dirty (buffer-undo-stack buffer))
+          (buffer-redo-stack buffer) (mapcar #'dirty (buffer-redo-stack buffer))
+          (buffer-modified-p buffer) nil)))

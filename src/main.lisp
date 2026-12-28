@@ -9,8 +9,8 @@
                        (handler-case
                            (let ((result (%write-file-utf8 path (buffer-string buf))))
                              (when result
-                               (setf (buffer-file-path buf) result
-                                     (buffer-modified-p buf) nil)
+                               (setf (buffer-file-path buf) result)
+                               (buffer-mark-saved buf)
                                result))
                          (error (err)
                            (format *error-output*

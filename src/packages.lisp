@@ -41,6 +41,7 @@
    #:buffer-clear-selection
    #:buffer-undo
    #:buffer-redo
+   #:buffer-mark-saved
    #:buffer-can-undo-p
    #:buffer-can-redo-p
 
