@@ -33,11 +33,12 @@
       (cairo:rectangle 0 0 w h)
       (cairo:fill-path)
 
+      (when (mc:active-cairo-context)
+        (cairo:select-font-face "Ubuntu Mono" :normal :normal)
+        (cairo:set-font-size font-size))
+
       ;; Clip to viewport body
       (mc:with-clip-rect (gutter-w 0 (max 0 (- w gutter-w)) body-h)
-        (when (mc:active-cairo-context)
-          (cairo:select-font-face "Ubuntu Mono" :normal :normal)
-          (cairo:set-font-size font-size))
         (loop for r-idx from first-line below last-line
               for row = (layout-row-at-index layout r-idx)
               for y-top = (+ pad-y (* (- r-idx first-line) line-h))
