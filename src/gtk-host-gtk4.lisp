@@ -567,9 +567,17 @@
         (lambda (m buf)
           (basic-editor-morph-app::%save-buffer-to-host
            m buf
+           :on-complete (lambda (_path)
+                          (declare (ignore _path))
+                          (%sync-window-title host)))))
+  (setf (%on-open-hook morph)
+        (lambda (m buf)
+          (basic-editor-morph-app::%open-file-into-editor
+           m buf
            (lambda (_path)
              (declare (ignore _path))
-             (%sync-window-title host))))))
+             (%invalidate-editor-layout m)
+             (%note-morph-damage host m))))))
 
 (defun run-gtk4-editor-shell (morph)
   "Create and run the standalone GTK4/Cairo editor window for MORPH."
