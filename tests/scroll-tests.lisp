@@ -21,8 +21,10 @@
         (multiple-value-bind (_vis-lines _vis-cols max-fl _max-fc)
             (basic-editor-morph::%editor-visible-bounds m)
           (declare (ignore _vis-lines _vis-cols _max-fc))
+          ;; Wheel down way past EOF clamps to max-first-line (no orphan 1-line scroll).
           (editor-handle-scroll m 0 500)
           (is (= max-fl (editor-morph-first-line m)))
+          ;; Wheel up clamps back to 0.
           (editor-handle-scroll m 0 -500)
           (is (= 0 (editor-morph-first-line m))))))))
 
@@ -95,20 +97,47 @@
          (prefix (make-string 120 :initial-element #\.))
          (needle "TARGET_TOKEN_SPAN")
          (suffix (make-string 120 :initial-element #\.))
-         (text (format nil "~A~A~A~%~{filler~%~}end"
+         (text (format nil "~A~A~A~%~{~*filler~%~}end"
                        prefix needle suffix
                        (loop repeat 30 collect "x"))))
-    (declare (ignore buf text))
     (setf (editor-morph-wrap-mode m) :trim)
     (%trace-scroll-step "editor-handle-resize"
-      ;; (editor-handle-resize m 260 140)
-      )
+      (editor-handle-resize m 260 140))
     (%trace-scroll-step "buffer-set-text"
-      ;; (buffer-set-text buf text)
-      )
-    (%trace-scroll-step "editor-handle-scroll"
-      ;; (setf (buffer-selection-anchor buf) 10
-      ;;       (buffer-cursor-pos buf) (+ 120 (length needle) 30))
-      ;; (editor-handle-scroll m 25 0)
-      )
-    (pass)))
+      (buffer-set-text buf text))
+
+    ;; Selection spanning across horizontal viewport edges still snapshots cleanly.
+    (setf (buffer-selection-anchor buf) 10
+          (buffer-cursor-pos buf) (+ 120 (length needle) 30))
+    (editor-handle-scroll m 25 0)
+    (%trace-scroll-step "capture-snapshot"
+      (multiple-value-bind (w h)
+          (mc:capture-snapshot
+           (lambda (_surface _w _h)
+             (declare (ignore _surface _w _h))
+             (render-editor-content m))
+           :width 260
+           :height 140)
+        (is (= 260 w))
+        (is (= 140 h))))
+
+    (%trace-scroll-step "find-mode-typing"
+      (setf (buffer-cursor-pos buf) (buffer-length buf))
+      (editor-handle-key m "" "f" 0 '(:alt))
+      (loop for ch across needle
+            for s = (string ch)
+            do (editor-handle-key m s s 0 '())))
+    (%trace-scroll-step "find-mode-return"
+      (editor-handle-key m "" "Return" 0 '()))
+    (is (string= needle (buffer-selected-text buf)))
+    (is (= 0 (editor-morph-first-line m)))
+    (multiple-value-bind (vis-lines vis-cols _max-fl _max-fc)
+        (basic-editor-morph::%editor-visible-bounds m)
+      (declare (ignore _max-fl _max-fc))
+      (let* ((layout (basic-editor-morph::editor-layout-now m))
+             (match-start (- (buffer-cursor-pos buf) (length needle))))
+        (multiple-value-bind (start-row start-col) (pos-to-row-col layout match-start)
+          (is (<= (editor-morph-first-line m) start-row))
+          (is (< start-row (+ (editor-morph-first-line m) vis-lines)))
+          (when (< (length needle) vis-cols)
+            (is (<= (editor-morph-first-col m) start-col))))))))
