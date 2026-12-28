@@ -29,6 +29,7 @@
                (:file "buffer-tests")
                (:file "layout-search-tests")
                (:file "morph-event-tests")
+               (:file "scroll-tests")
                (:file "snapshot-tests"))
   :perform (test-op (op c)
                     (uiop:symbol-call :fiveam :run!
