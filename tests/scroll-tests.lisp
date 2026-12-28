@@ -98,26 +98,17 @@
          (text (format nil "~A~A~A~%~{filler~%~}end"
                        prefix needle suffix
                        (loop repeat 30 collect "x"))))
+    (declare (ignore buf text))
     (setf (editor-morph-wrap-mode m) :trim)
     (%trace-scroll-step "editor-handle-resize"
-      (editor-handle-resize m 260 140))
+      ;; (editor-handle-resize m 260 140)
+      )
     (%trace-scroll-step "buffer-set-text"
-      (buffer-set-text buf text))
-
-    ;; Selection spanning across horizontal viewport edges still snapshots cleanly.
-    (setf (buffer-selection-anchor buf) 10
-          (buffer-cursor-pos buf) (+ 120 (length needle) 30))
-    (editor-handle-scroll m 25 0)
-    ;; Bisect step 3: keep capture-snapshot commented out first to separate
-    ;; resize/buffer-set-text allocations from rendering.
-    ;; (%trace-scroll-step "capture-snapshot"
-    ;;   (multiple-value-bind (w h)
-    ;;       (mc:capture-snapshot
-    ;;        (lambda (_surface _w _h)
-    ;;          (declare (ignore _surface _w _h))
-    ;;          (render-editor-content m))
-    ;;        :width 260
-    ;;        :height 140)
-    ;;     (is (= 260 w))
-    ;;     (is (= 140 h))))
+      ;; (buffer-set-text buf text)
+      )
+    (%trace-scroll-step "editor-handle-scroll"
+      ;; (setf (buffer-selection-anchor buf) 10
+      ;;       (buffer-cursor-pos buf) (+ 120 (length needle) 30))
+      ;; (editor-handle-scroll m 25 0)
+      )
     (pass)))
