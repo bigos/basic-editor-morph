@@ -78,27 +78,21 @@
       (aref rows (max 0 (min row-idx (1- n)))))))
 
 (defun layout-row-for-pos (layout pos)
-  "Return the visual row owning buffer offset POS."
-  (let* ((rows (editor-layout-rows layout))
-         (n (length rows))
-         (p (max 0 pos)))
-    (loop for i from 0 below n
-          for row = (aref rows i)
-          for next = (if (< (1+ i) n) (aref rows (1+ i)) nil)
-          for home = (visual-row-home row)
-          for end = (visual-row-end row)
-          for content-end = (+ home (visual-row-content-length row))
-          do (cond
-               ((and next (< p (visual-row-home next)))
-                (return row))
-               ((and (null next) (<= home p end))
-                (return row))
-               ((and next (= p (visual-row-home next))
-                     (visual-row-ends-with-newline-p row))
-                (return next))
-               ((<= home p content-end)
-                (return row)))
-          finally (return (aref rows (1- n))))))
+  "Return the visual row owning buffer offset POS: the last row starting at or before it."
+  (let ((rows (editor-layout-rows layout)))
+    (or (find-if (lambda (row) (<= (visual-row-home row) pos)) rows :from-end t)
+        (aref rows 0))))
+
+(defun visual-row-max-col (layout row)
+  "Rightmost column the cursor can occupy on ROW.
+On a wrapped row, the position after the last character belongs to the next row."
+  (let ((len (visual-row-content-length row))
+        (wrapped-p (and (not (visual-row-ends-with-newline-p row))
+                        (< (1+ (visual-row-index row))
+                           (length (editor-layout-rows layout))))))
+    (if wrapped-p
+        (max 0 (1- len))
+        len)))
 
 (defun pos-to-row-col (layout pos)
   (let* ((row (layout-row-for-pos layout pos))
@@ -110,7 +104,7 @@
   (let ((row (layout-row-at-index layout row-idx)))
     (if row
         (+ (visual-row-home row)
-           (max 0 (min (max 0 col) (visual-row-content-length row))))
+           (max 0 (min col (visual-row-max-col layout row))))
         0)))
 
 (defun point-to-pos (layout local-x local-y
