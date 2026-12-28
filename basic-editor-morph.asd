@@ -32,10 +32,11 @@
                (:file "scroll-tests")
                (:file "snapshot-tests"))
   :perform (test-op (op c)
-                    (uiop:symbol-call :fiveam :run!
-                                      (uiop:find-symbol*
-                                       :basic-editor-morph-suite
-                                       :basic-editor-morph-test))))
+             (unless (uiop:symbol-call :fiveam :run!
+                                       (uiop:find-symbol*
+                                        :basic-editor-morph-suite
+                                        :basic-editor-morph-test))
+               (error "basic-editor-morph tests failed"))))
 
 (defsystem "basic-editor-morph/app"
   :description "Standalone application entry point for basic-editor-morph."
@@ -48,6 +49,7 @@
 (defsystem "basic-editor-morph/gtk4"
   :description "GTK4/Cairo display-host adapter for basic-editor-morph."
   :depends-on (#:basic-editor-morph
+               #:basic-editor-morph/app
                #:cl-cairo2
                #:cl-gtk4
                #:cl-gdk4)
