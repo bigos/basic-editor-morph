@@ -64,3 +64,9 @@
   :build-operation "program-op"
   :build-pathname "build/basic-editor-morph"
   :entry-point "basic-editor-morph-app:main")
+
+#|
+(ql:quickload :basic-editor-morph/gtk4-app)
+(in-package #:basic-editor-morph-app)
+(main)
+|#
