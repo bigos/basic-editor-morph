@@ -1,19 +1,9 @@
 (in-package #:basic-editor-morph)
 
-;;; The editor tracks damage in two places on purpose:
-;;;
-;;; - MC:NOTE-DAMAGE / MC:FLUSH-DAMAGE push rects into MC:DISPLAY-HOST's queue and
-;;;   set MC:ACTIVE-DAMAGE-RECTS for the duration of the REQUEST-REDRAW call.  The
-;;;   editor uses these for the standard host-protocol contract.
-;;;
-;;; - PENDING-DAMAGE / PENDING-FULL-REDRAW-P are the async bridge.  GTK's
-;;;   REQUEST-REDRAW only queues a draw (GTK4:WIDGET-QUEUE-DRAW); the actual draw
-;;;   callback runs later.  By that time MC:ACTIVE-DAMAGE-RECTS has been restored
-;;;   by MC:FLUSH-DAMAGE's UNWIND-PROTECT, so the rects live here until the draw
-;;;   frame consumes them.
-;;;
-;;; Don't replace PENDING-DAMAGE with MC:PENDING-DAMAGE — that reads the queue
-;;; that MC:FLUSH-DAMAGE has already consumed.
+;;; Frame damage is latched on MC:DISPLAY-HOST (MC:LATCH-FRAME-DAMAGE /
+;;; MC:CONSUME-FRAME-DAMAGE) across GTK4:WIDGET-QUEUE-DRAW so async draw
+;;; callbacks see the queued rects while MC:FLUSH-DAMAGE preserves its
+;;; synchronous UNWIND-PROTECT contract for MC:ACTIVE-DAMAGE-RECTS.
 
 (defclass gtk4-editor-host (mc:display-host)
   ((morph :initarg :morph :accessor gtk4-host-morph)
@@ -21,8 +11,6 @@
    (window :initform nil :accessor gtk4-host-window)
    (drawing-area :initform nil :accessor gtk4-host-drawing-area)
    (host-id :initform nil :accessor gtk4-host-id)
-   (pending-damage :initform nil :accessor gtk4-host-pending-damage)
-   (pending-full-redraw-p :initform t :accessor gtk4-host-pending-full-redraw-p)
    (focused-p :initform nil :accessor gtk4-host-focused-p)
    (close-approved-p :initform nil :accessor gtk4-host-close-approved-p))
   (:documentation "Thin GTK4/Cairo display-host adapter for BASIC-EDITOR-MORPH."))
@@ -61,13 +49,7 @@
     (%invalidate-editor-layout morph)))
 
 (defmethod mc:request-redraw ((host gtk4-editor-host) &optional damage-rects)
-  (if damage-rects
-      (unless (gtk4-host-pending-full-redraw-p host)
-        (setf (gtk4-host-pending-damage host)
-              (append (gtk4-host-pending-damage host)
-                      (copy-tree damage-rects))))
-      (setf (gtk4-host-pending-full-redraw-p host) t
-            (gtk4-host-pending-damage host) nil))
+  (mc:latch-frame-damage host damage-rects)
   (let ((area (gtk4-host-drawing-area host)))
     (when area
       (%gtk-widget-queue-draw area))))
@@ -153,25 +135,24 @@
     (unless (and (= width host-width)
                  (= height host-height))
       (mc:set-host-dimensions host width height)))
-  (let* ((morph (gtk4-host-morph host))
-         (damage (unless (gtk4-host-pending-full-redraw-p host)
-                   (gtk4-host-pending-damage host)))
-         (previous-active-damage (mc:active-damage-rects host)))
-    (setf (gtk4-host-pending-full-redraw-p host) nil
-          (gtk4-host-pending-damage host) nil
-          (mc:active-damage-rects host) damage)
-    (unwind-protect
-         (let ((cairo:*context*
-                 (make-instance 'cairo:context
-                                :pointer cr
-                                :width width
-                                :height height
-                                :pixel-based-p nil)))
-           (if damage
-               (mc:with-damage-clip (damage)
-                 (render-editor-content morph))
-               (render-editor-content morph)))
-      (setf (mc:active-damage-rects host) previous-active-damage))))
+  (multiple-value-bind (damage full-redraw-p)
+      (mc:consume-frame-damage host)
+    (declare (ignore full-redraw-p))
+    (let* ((morph (gtk4-host-morph host))
+           (previous-active-damage (mc:active-damage-rects host)))
+      (setf (mc:active-damage-rects host) damage)
+      (unwind-protect
+           (let ((cairo:*context*
+                   (make-instance 'cairo:context
+                                  :pointer cr
+                                  :width width
+                                  :height height
+                                  :pixel-based-p nil)))
+             (if damage
+                 (mc:with-damage-clip (damage)
+                   (render-editor-content morph))
+                 (render-editor-content morph)))
+        (setf (mc:active-damage-rects host) previous-active-damage)))))
 
 (cffi:defcallback %gtk4-draw-func :void ((area :pointer)
                                          (cr :pointer)
@@ -230,6 +211,7 @@
                   (lambda (event-controller)
                     (declare (ignore event-controller))
                     (%set-gtk-host-focus host nil)))))
+
 (defun %gtk-install-canvas-controllers (host canvas)
   (let ((morph (gtk4-host-morph host)))
     (let ((controller (gtk4:make-event-controller-motion)))
