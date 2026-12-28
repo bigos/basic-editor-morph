@@ -36,11 +36,11 @@
              (let* ((nl-p (and (< home end)
                                (<= end len)
                                (char= #\Newline (char str (1- end)))))
-                    (content-len (max 0 (- end home (if nl-p 1 0))))
                     (row (%make-visual-row :index idx
                                           :home home
                                           :end end
-                                          :ends-with-newline-p nl-p)))
+                                          :ends-with-newline-p nl-p))
+                    (content-len (visual-row-content-length row)))
                (push row rows)
                (setf max-col (max max-col content-len))
                (incf idx))))
