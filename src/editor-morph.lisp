@@ -273,8 +273,7 @@
   (declare (ignore value))
   (when (eq (editor-morph-wrap-mode morph) :wrap)
     (setf (editor-morph-first-col morph) 0))
-  (%invalidate-editor-layout morph)
-  (%clamp-scroll-offsets morph))
+  (%invalidate-editor-layout morph))
 
 (defun editor-copy (morph)
   (let ((selected (buffer-selected-text (editor-morph-buffer morph))))
