@@ -192,13 +192,13 @@
                   (lambda (event-controller keyval keycode state)
                     (declare (ignore event-controller))
                     (%set-gtk-host-focus host t)
-                    (if (editor-handle-key morph
-                                           (%gtk-key-entered-text keyval)
-                                           (or (gdk:keyval-name keyval) "")
-                                           keycode
-                                           (%gtk-key-modifiers state))
-                        t
-                        nil)))))
+                    (when (editor-handle-key morph
+                                             (%gtk-key-entered-text keyval)
+                                             (or (gdk:keyval-name keyval) "")
+                                             keycode
+                                             (%gtk-key-modifiers state))
+                      (%note-morph-damage host morph)
+                      t)))))
 
 (defun %gtk-install-focus-controller (host window)
   (let ((controller (gtk4:make-event-controller-focus)))
@@ -233,9 +233,9 @@
                                              (ignore-errors (gdk:event-modifier-state event)))
                                         0))
                              (mods (%gtk-key-modifiers state)))
-                        (if (editor-handle-scroll morph dx dy mods)
-                            t
-                            nil)))))
+                        (when (editor-handle-scroll morph dx dy mods)
+                          (%note-morph-damage host morph)
+                          t)))))
 
     (let ((controller (gtk4:make-gesture-click)))
       (setf (gtk4:gesture-single-button controller) 0)
@@ -257,7 +257,8 @@
                        :released
                        (gtk4:gesture-single-current-button gesture)
                        x
-                       y))))
+                       y)
+                      (%note-morph-damage host morph))))
 
     (gtk4:connect canvas "resize"
                   (lambda (widget width height)
