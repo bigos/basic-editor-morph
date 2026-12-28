@@ -196,23 +196,23 @@
       t)))
 
 (defun editor-handle-scroll (morph dx dy &optional mods)
-  (let* ((layout (editor-layout-now morph))
-         (max-line (max 0 (1- (editor-layout-row-count layout))))
-         (shift-p (%mod-p mods :shift))
-         (eff-dx (if (and shift-p (zerop dx)) dy dx))
-         (eff-dy (if shift-p 0 dy))
-         (old-fl (editor-morph-first-line morph))
-         (old-fc (editor-morph-first-col morph))
-         (new-fl (max 0 (min max-line (+ old-fl (round (* eff-dy 3))))))
-         (new-fc (if (eq (editor-morph-wrap-mode morph) :wrap)
-                     0
-                     (max 0 (min (editor-layout-max-col layout)
-                                 (+ old-fc (round (* eff-dx 6))))))))
-    (when (or (/= new-fl old-fl) (/= new-fc old-fc))
-      (setf (editor-morph-first-line morph) new-fl
-            (editor-morph-first-col morph) new-fc)
-      (bm:record-morph-damage morph)
-      t)))
+  (multiple-value-bind (_vis-lines _vis-cols max-first-line max-first-col)
+      (%editor-visible-bounds morph)
+    (declare (ignore _vis-lines _vis-cols))
+    (let* ((shift-p (%mod-p mods :shift))
+           (eff-dx (if (and shift-p (zerop dx)) dy dx))
+           (eff-dy (if shift-p 0 dy))
+           (old-fl (editor-morph-first-line morph))
+           (old-fc (editor-morph-first-col morph))
+           (new-fl (max 0 (min max-first-line (+ old-fl (round (* eff-dy 3))))))
+           (new-fc (if (eq (editor-morph-wrap-mode morph) :wrap)
+                       0
+                       (max 0 (min max-first-col (+ old-fc (round (* eff-dx 6))))))))
+      (when (or (/= new-fl old-fl) (/= new-fc old-fc))
+        (setf (editor-morph-first-line morph) new-fl
+              (editor-morph-first-col morph) new-fc)
+        (bm:record-morph-damage morph)
+        t))))
 
 (defun editor-handle-resize (morph w h)
   (let ((ext (bm:ensure-extent morph)))
@@ -225,6 +225,7 @@
           (max 10 (floor inner-w (max 1 char-w)))))
   (%invalidate-editor-layout morph)
   (%ensure-cursor-visible morph)
+  (%clamp-scroll-offsets morph)
   (bm:record-morph-damage morph)
   t)
 
