@@ -91,6 +91,7 @@
    #:on-editor-change
    #:on-editor-cursor-move
    #:on-editor-save
+   #:on-editor-open
 
    ;; Event & cursor API
    #:editor-move-cursor-pos
@@ -106,6 +107,9 @@
    #:editor-copy
    #:editor-cut
    #:editor-paste
+   #:editor-open
+   #:editor-save
+   #:editor-save-as
    #:editor-handle-key
    #:editor-handle-mouse-button
    #:editor-handle-mouse-motion
