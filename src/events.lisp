@@ -146,9 +146,9 @@
 
 (defun %morph-point-to-pos (morph x y)
   (multiple-value-bind (gx gy) (bm:morph-global-offset morph)
-    (multiple-value-bind (_w _h _sh _gw pad-x pad-y _bh _iw _ih char-w line-h)
+    (multiple-value-bind (_w _h _sh gutter-w pad-x pad-y _bh _iw _ih char-w line-h)
         (%editor-viewport-metrics morph)
-      (declare (ignore _w _h _sh _gw _bh _iw _ih))
+      (declare (ignore _w _h _sh _bh _iw _ih))
       (point-to-pos (editor-layout-now morph)
                     (- x gx)
                     (- y gy)
@@ -156,7 +156,7 @@
                     :first-col (editor-morph-first-col morph)
                     :char-width char-w
                     :line-height line-h
-                    :pad-x pad-x
+                    :pad-x (+ gutter-w pad-x)
                     :pad-y pad-y))))
 
 (defun editor-handle-mouse-button (morph event button x y)

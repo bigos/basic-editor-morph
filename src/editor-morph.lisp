@@ -234,7 +234,7 @@
         (buffer-clear-selection buf))
     (when row-obj
       (setf (buffer-cursor-pos buf)
-            (+ (visual-row-home row-obj) (visual-row-content-length row-obj))
+            (+ (visual-row-home row-obj) (visual-row-max-col layout row-obj))
             (buffer-goal-col buf) nil))
     (%notify-cursor-move morph)))
 
