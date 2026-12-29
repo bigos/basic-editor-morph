@@ -51,6 +51,8 @@
    #:visual-row-home
    #:visual-row-end
    #:visual-row-ends-with-newline-p
+   #:visual-row-logical-line
+   #:visual-row-logical-line-first-p
    #:editor-layout
    #:compute-editor-layout
    #:editor-layout-rows

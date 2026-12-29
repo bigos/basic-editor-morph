@@ -2,11 +2,14 @@
 
 (defstruct (visual-row
             (:constructor %make-visual-row
-                (&key index home end ends-with-newline-p)))
+                (&key index home end ends-with-newline-p
+                      logical-line logical-line-first-p)))
   (index 0 :type integer)
   (home 0 :type integer)
   (end 0 :type integer)
-  (ends-with-newline-p nil :type boolean))
+  (ends-with-newline-p nil :type boolean)
+  (logical-line 1 :type integer)
+  (logical-line-first-p t :type boolean))
 
 (defstruct (editor-layout
             (:constructor %make-editor-layout
@@ -23,7 +26,10 @@
              (if (visual-row-ends-with-newline-p row) 1 0))))
 
 (defun compute-editor-layout (text &key (wrap-mode :wrap) (wrap-column 80))
-  "Single-source visual row table for TEXT under :WRAP or :TRIM mode."
+  "Single-source visual row table for TEXT under :WRAP or :TRIM mode.
+Each visual-row records the 1-based LOGICAL-LINE it belongs to, and
+LOGICAL-LINE-FIRST-P is true only for the first visual row of a logical
+line (the one whose gutter should display the line number)."
   (let* ((str (if (stringp text) text ""))
          (len (length str))
          (wrap-p (eq wrap-mode :wrap))
@@ -31,7 +37,9 @@
          (rows '())
          (idx 0)
          (max-col 0)
-         (pos 0))
+         (pos 0)
+         (logical-line 1)
+         (first-of-logical-p t))
     (flet ((emit (home end)
              (let* ((nl-p (and (< home end)
                                (<= end len)
@@ -39,11 +47,14 @@
                     (row (%make-visual-row :index idx
                                           :home home
                                           :end end
-                                          :ends-with-newline-p nl-p))
+                                          :ends-with-newline-p nl-p
+                                          :logical-line logical-line
+                                          :logical-line-first-p first-of-logical-p))
                     (content-len (visual-row-content-length row)))
                (push row rows)
                (setf max-col (max max-col content-len))
-               (incf idx))))
+               (incf idx)
+               (setf first-of-logical-p nil))))
       (if (zerop len)
           (emit 0 0)
           (progn
@@ -62,7 +73,10 @@
                                 for last-p = (>= next-start line-end)
                                 do (emit start (if last-p row-end next-start))
                                    (setf start next-start)))))
-                  (setf pos row-end))
+                     (when nl
+                       (incf logical-line)
+                       (setf first-of-logical-p t))
+                     (setf pos row-end))
             (when (char= #\Newline (char str (1- len)))
               (emit len len)))))
     (%make-editor-layout :rows (coerce (nreverse rows) 'vector)

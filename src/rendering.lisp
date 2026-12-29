@@ -14,6 +14,18 @@
 (defun %morph-has-focus-p (morph)
   (bm:morph-has-focus-p morph))
 
+(defun %draw-line-number (label gutter-w y-top baseline-offset)
+  "Draw LABEL right-aligned in the gutter (width GUTTER-W) at vertical offset Y-TOP."
+  (when (mc:active-cairo-context)
+    (let* ((text-w (multiple-value-bind (_xb _yb width _h _xa _ya)
+                       (cairo:text-extents label)
+                     (declare (ignore _xb _yb _h _xa _ya))
+                     (or width 0)))
+           (tx (max 2 (- gutter-w text-w 4))))
+      (mc:set-rgba "gray")
+      (cairo:move-to tx (+ y-top baseline-offset))
+      (cairo:show-text label))))
+
 (defun render-editor-content (morph)
   (multiple-value-bind (w h status-h gutter-w pad-x pad-y body-h inner-w inner-h char-w line-h)
       (%editor-viewport-metrics morph)
@@ -37,8 +49,14 @@
         (cairo:select-font-face "Ubuntu Mono" :normal :normal)
         (cairo:set-font-size font-size))
 
-      ;; Clip to viewport body
-      (mc:with-clip-rect (gutter-w 0 (max 0 (- w gutter-w)) body-h)
+      ;; Gutter background (drawn before the body clip so it is not clipped out)
+      (mc:set-rgba "light gray")
+      (cairo:rectangle 0 0 gutter-w body-h)
+      (cairo:fill-path)
+
+      ;; Clip to viewport body (full width; the right edge is protected by the
+      ;; end-col clamp in the row loop below)
+      (mc:with-clip-rect (0 0 (max 0 w) body-h)
         (loop for r-idx from first-line below last-line
               for row = (layout-row-at-index layout r-idx)
               for y-top = (+ pad-y (* (- r-idx first-line) line-h))
@@ -47,7 +65,14 @@
               for row-str = (subseq str
                                     (min row-home (length str))
                                     (min row-end (length str)))
-              do (multiple-value-bind (rel-s rel-e) (%selection-range-on-row buf row-home row-end)
+              do
+                 ;; Logical line number, only on the first visual row of each
+                 ;; logical line.
+                 (when (visual-row-logical-line-first-p row)
+                   (%draw-line-number (format nil "~D" (visual-row-logical-line row))
+                                      gutter-w y-top baseline-offset))
+                 ;; Selection highlight
+                 (multiple-value-bind (rel-s rel-e) (%selection-range-on-row buf row-home row-end)
                    (when rel-s
                      (let* ((vis-start (max rel-s first-col))
                             (vis-end (min rel-e (+ first-col vis-cols))))
@@ -57,6 +82,7 @@
                            (mc:set-rgba "light blue")
                            (cairo:rectangle sx y-top sw line-h)
                            (cairo:fill-path))))))
+                 ;; Text
                  (let* ((start-col (min first-col (length row-str)))
                         (end-col (min (length row-str) (+ first-col vis-cols)))
                         (visible-str (subseq row-str start-col end-col)))
