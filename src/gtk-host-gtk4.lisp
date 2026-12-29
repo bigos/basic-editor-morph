@@ -636,20 +636,6 @@
       (setf (gtk4:window-transient-for dialog) parent))
     (gtk4:window-present dialog)))
 
-(defun run-gtk4-editor-shell (morph)
-  "Create and run the standalone GTK4/Cairo editor window for MORPH."
-  (multiple-value-bind (width height)
-      (%morph-extent-wh morph :default-w 800 :default-h 600)
-    (let ((host (make-instance 'gtk4-editor-host
-                               :morph morph
-                               :width width
-                               :height height)))
-      (%set-morph-extent-wh morph width height)
-      (%install-morph-hooks host morph)
-      (%gtk-run-editor-application host morph width height))))
-
-(basic-editor-morph-app:set-standalone-shell #'run-gtk4-editor-shell)
-
 (defun %install-morph-hooks (host morph)
   (let ((prev-save (%on-save-hook morph))
         (prev-open (%on-open-hook morph)))
@@ -668,7 +654,8 @@
              m buf
              :on-complete (lambda (path)
                             (%sync-window-title host)
-                            (when (functionp prev-save)
+                            (when (and (functionp prev-save)
+                                       (not (eq prev-save (%on-save-hook morph))))
                               (funcall prev-save m buf))
                             path))))
     (setf (%on-open-hook morph)
@@ -678,6 +665,21 @@
              (lambda (path)
                (%invalidate-editor-layout m)
                (%note-morph-damage host m)
-               (when (functionp prev-open)
+               (when (and (functionp prev-open)
+                          (not (eq prev-open (%on-open-hook morph))))
                  (funcall prev-open m buf))
                path))))))
+
+(defun run-gtk4-editor-shell (morph)
+  "Create and run the standalone GTK4/Cairo editor window for MORPH."
+  (multiple-value-bind (width height)
+      (%morph-extent-wh morph :default-w 800 :default-h 600)
+    (let ((host (make-instance 'gtk4-editor-host
+                               :morph morph
+                               :width width
+                               :height height)))
+      (%set-morph-extent-wh morph width height)
+      (%install-morph-hooks host morph)
+      (%gtk-run-editor-application host morph width height))))
+
+(basic-editor-morph-app:set-standalone-shell #'run-gtk4-editor-shell)
