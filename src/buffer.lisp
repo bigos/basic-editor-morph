@@ -11,7 +11,9 @@
    (file-path :std nil :type (or null string) :accessor buffer-file-path)
    (undo-stack :std '() :accessor buffer-undo-stack)
    (redo-stack :std '() :accessor buffer-redo-stack)
-   (max-undo :std *default-max-undo-history* :type integer :accessor buffer-max-undo)))
+   (max-undo :std *default-max-undo-history* :type integer :accessor buffer-max-undo)
+   (coalescing-p :std nil :type boolean :accessor %buffer-coalescing-p)
+   (last-insert-pos :std nil :type (or null integer) :accessor %buffer-last-insert-pos)))
 
 ;;; --- Sycamore rope compatibility helpers ---
 
@@ -145,6 +147,39 @@
     (setf (buffer-undo-stack buffer) stack
           (buffer-redo-stack buffer) '())))
 
+(defun %push-undo-coalescing (buffer start end insert-len)
+  "Push an undo snapshot, or coalesce consecutive single-char inserts."
+  (let ((coalescable (and (eql start end)
+                          (eql insert-len 1)
+                          (%buffer-coalescing-p buffer)
+                          (eql start (%buffer-last-insert-pos buffer)))))
+    (when (and coalescable (buffer-undo-stack buffer))
+      ;; Replace the most recent undo snapshot with the current state before
+      ;; this character, keeping the original pre-run snapshot at the bottom.
+      (let* ((current (pop (buffer-undo-stack buffer)))
+             (updated (list :rope (getf current :rope)
+                            :cursor-pos (getf current :cursor-pos)
+                            :goal-col (getf current :goal-col)
+                            :selection-anchor (getf current :selection-anchor)
+                            :modified-p (getf current :modified-p))))
+        (declare (ignore updated))
+        ;; Actually, to coalesce we just want to NOT push a new snapshot and
+        ;; instead advance the coalescing position. The original pre-run snapshot
+        ;; remains at the top of the stack.
+        (push current (buffer-undo-stack buffer))
+        (setf (%buffer-last-insert-pos buffer) (1+ start)
+              (%buffer-coalescing-p buffer) t)
+        (setf (buffer-redo-stack buffer) '())
+        (return-from %push-undo-coalescing nil)))
+    ;; Not coalescable: push a fresh snapshot and reset tracking.
+    (%push-undo buffer)
+    (setf (%buffer-coalescing-p buffer) (and (eql start end)
+                                             (eql insert-len 1))
+          (%buffer-last-insert-pos buffer) (if (and (eql start end)
+                                                    (eql insert-len 1))
+                                               (1+ start)
+                                               nil))))
+
 (defun %restore-snapshot (buffer snap)
   (let* ((rope (cond
                  ((getf snap :rope) (%ensure-rope (getf snap :rope)))
@@ -157,7 +192,9 @@
           (buffer-cursor-pos buffer) pos
           (buffer-goal-col buffer) (getf snap :goal-col)
           (buffer-selection-anchor buffer) (and anchor (max 0 (min anchor len)))
-          (buffer-modified-p buffer) (not (null (getf snap :modified-p))))))
+          (buffer-modified-p buffer) (not (null (getf snap :modified-p))))
+    (setf (%buffer-coalescing-p buffer) nil
+          (%buffer-last-insert-pos buffer) nil)))
 
 (defun buffer-clear-selection (buffer)
   (setf (buffer-selection-anchor buffer) nil))
@@ -193,7 +230,12 @@
          (changed-p (or (< s e) (plusp (length ins)))))
     (when changed-p
       (when record-undo-p
-        (%push-undo buffer))
+        (if (and (= s e) (= (length ins) 1))
+            (%push-undo-coalescing buffer s e 1)
+            (progn
+              (%push-undo buffer)
+              (setf (%buffer-coalescing-p buffer) nil
+                    (%buffer-last-insert-pos buffer) nil))))
       (setf (buffer-rope buffer) (%rope-splice rope s e ins)
             (buffer-cursor-pos buffer) (+ s (length ins))
             (buffer-goal-col buffer) nil
@@ -209,7 +251,9 @@
           (buffer-selection-anchor buffer) nil
           (buffer-undo-stack buffer) '()
           (buffer-redo-stack buffer) '()
-          (buffer-modified-p buffer) (not (null mark-modified-p)))
+          (buffer-modified-p buffer) (not (null mark-modified-p))
+          (%buffer-coalescing-p buffer) nil
+          (%buffer-last-insert-pos buffer) nil)
     (when file-path
       (setf (buffer-file-path buffer) file-path))
     buffer))
@@ -274,4 +318,6 @@ Every undo and redo state now differs from the file, so mark them modified."
              copy)))
     (setf (buffer-undo-stack buffer) (mapcar #'dirty (buffer-undo-stack buffer))
           (buffer-redo-stack buffer) (mapcar #'dirty (buffer-redo-stack buffer))
-          (buffer-modified-p buffer) nil)))
+          (buffer-modified-p buffer) nil
+          (%buffer-coalescing-p buffer) nil
+          (%buffer-last-insert-pos buffer) nil)))
