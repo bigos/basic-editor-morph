@@ -25,6 +25,10 @@
                        (declare (ignore spec))
                        nil)
    :type function)
+  (help-dialog-fn (lambda (spec)
+                    (declare (ignore spec))
+                    nil)
+   :type function)
   (steal-focus-fn (lambda (morph)
                     (declare (ignore morph))
                     nil)
@@ -33,7 +37,8 @@
 (defun make-editor-host-ops (&key confirm-discard-fn quit-fn
                                   clipboard-get-fn clipboard-set-fn
                                   open-dialog-fn save-dialog-fn
-                                  about-dialog-fn steal-focus-fn)
+                                  about-dialog-fn help-dialog-fn
+                                  steal-focus-fn)
   "Construct an EDITOR-HOST-OPS port using supplied callbacks or safe defaults.
 Confirmation and file-dialog callbacks receive their result asynchronously."
   (let ((base (%make-editor-host-ops)))
@@ -51,6 +56,8 @@ Confirmation and file-dialog callbacks receive their result asynchronously."
                          (editor-host-ops-save-dialog-fn base))
      :about-dialog-fn (or about-dialog-fn
                           (editor-host-ops-about-dialog-fn base))
+     :help-dialog-fn (or help-dialog-fn
+                         (editor-host-ops-help-dialog-fn base))
      :steal-focus-fn (or steal-focus-fn
                          (editor-host-ops-steal-focus-fn base)))))
 
@@ -76,6 +83,7 @@ Confirmation and file-dialog callbacks receive their result asynchronously."
      :save-dialog-fn (lambda (callback &key &allow-other-keys)
                        (funcall callback nil))
      :about-dialog-fn (lambda (spec) (declare (ignore spec)) nil)
+     :help-dialog-fn (lambda (spec) (declare (ignore spec)) nil)
      :steal-focus-fn (lambda (morph) (declare (ignore morph)) nil))))
 
 (defun host-confirm-discard (ops prompt callback)
@@ -106,6 +114,9 @@ Confirmation and file-dialog callbacks receive their result asynchronously."
 
 (defun host-about-dialog (ops spec)
   (funcall (editor-host-ops-about-dialog-fn ops) spec))
+
+(defun host-help-dialog (ops spec)
+  (funcall (editor-host-ops-help-dialog-fn ops) spec))
 
 (defun host-steal-focus (ops morph)
   (funcall (editor-host-ops-steal-focus-fn ops) morph))

@@ -1,5 +1,23 @@
 (in-package #:basic-editor-morph)
 
+(defparameter *editor-shortcuts*
+  '(("Ctrl+O"                . "Open file")
+    ("Ctrl+S"                . "Save")
+    ("Ctrl+Shift+S"          . "Save As")
+    ("Ctrl+N"                . "New file")
+    ("Ctrl+Q"                . "Quit")
+    ("Ctrl+Z"                . "Undo")
+    ("Ctrl+Shift+Z / Ctrl+Y" . "Redo")
+    ("Ctrl+A"                . "Select all")
+    ("Ctrl+C / Ctrl+X / Ctrl+V" . "Copy / Cut / Paste")
+    ("Alt+F"                 . "Find")
+    ("F3 / Shift+F3"         . "Find next / previous")
+    ("Alt+W"                 . "Toggle wrap/trim")
+    ("Alt+Home / Alt+End"    . "Start / end of document")
+    ("Shift+arrows"          . "Extend selection")
+    ("F1"                    . "Show this help"))
+  "List of (BINDING . DESCRIPTION) pairs shown by the F1 help dialog.")
+
 (defun %mods-set (mods)
   (remove-duplicates
    (mapcar (lambda (m)
@@ -59,6 +77,11 @@
       (return-from editor-handle-key
         (%handle-find-key morph entered key-name mods)))
     (cond
+      ((string-equal key-name "F1")
+       (host-help-dialog (editor-morph-host-ops morph)
+                         (list :title "Keyboard Shortcuts"
+                               :shortcuts *editor-shortcuts*))
+       t)
       ((and alt-p (string-equal key-name "f"))
        (search-begin st (buffer-cursor-pos buf))
        (bm:record-morph-damage morph)

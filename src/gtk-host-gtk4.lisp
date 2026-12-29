@@ -136,6 +136,9 @@
    :about-dialog-fn
    (lambda (spec)
      (%gtk-about-dialog (gtk4-host-window host) spec))
+   :help-dialog-fn
+   (lambda (spec)
+     (%gtk-help-dialog (gtk4-host-window host) spec))
    :steal-focus-fn
    (lambda (_morph)
      (declare (ignore _morph))
@@ -362,6 +365,36 @@
                       (declare (ignore widget))
                       (finish nil)))
       (gtk4:window-present dialog))))
+
+(defun %gtk-help-dialog (parent spec)
+  "Show a modal window listing SPEC's :SHORTCUTS ((BINDING . DESCRIPTION) ...)."
+  (let* ((dialog (gtk4:make-window))
+         (content (gtk4:make-box :orientation gtk4:+orientation-vertical+
+                                 :spacing 12))
+         (title (or (getf spec :title) "Help"))
+         (shortcuts (getf spec :shortcuts))
+         (text (with-output-to-string (out)
+                 (dolist (pair shortcuts)
+                   (format out "~12A  ~A~%" (car pair) (cdr pair)))))
+         (label (gtk4:make-label :label text))
+         (close (gtk4:make-button :label "Close")))
+    (setf (gtk4:window-title dialog) title
+          (gtk4:window-modal-p dialog) t
+          (gtk4:window-child dialog) content
+          (gtk4:widget-margin-start label) 12
+          (gtk4:widget-margin-end label) 12
+          (gtk4:widget-margin-top label) 12
+          (gtk4:widget-margin-bottom label) 12)
+    (when parent
+      (setf (gtk4:window-transient-for dialog) parent))
+    (gtk4:box-append content label)
+    (gtk4:box-append content close)
+    (gtk4:connect close "clicked"
+                  (lambda (button)
+                    (declare (ignore button))
+                    (gtk4:window-close dialog)))
+    (gtk4:window-present dialog)
+    dialog))
 
 (defun %set-gtk-host-focus (host focused-p)
   (unless (eql (gtk4-host-focused-p host) focused-p)

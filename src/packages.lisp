@@ -17,6 +17,7 @@
    #:host-open-dialog
    #:host-save-dialog
    #:host-about-dialog
+   #:host-help-dialog
    #:host-steal-focus
 
    ;; Buffer & history
@@ -120,4 +121,7 @@
 
    ;; Rendering
    #:render-editor-content
-   #:editor-snapshot-png))
+   #:editor-snapshot-png
+
+   ;; Shortcut reference (F1 help)
+   #:*editor-shortcuts*))

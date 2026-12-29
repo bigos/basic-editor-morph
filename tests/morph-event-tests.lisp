@@ -163,3 +163,20 @@
     (editor-save-as m)
     (is (string= "/tmp/orig.txt" (buffer-file-path buf)))
     (is (= 0 saved-count))))
+
+(test f1-invokes-help-dialog-with-shortcut-spec
+  "F1 calls the host help-dialog-fn with a spec whose :SHORTCUTS is
+*EDITOR-SHORTCUTS* and whose :TITLE is \"Keyboard Shortcuts\"."
+  (let* ((captured-spec nil)
+         (ops (make-editor-host-ops
+               :help-dialog-fn (lambda (spec)
+                                 (setf captured-spec spec))))
+         (m (make-instance 'basic-editor-morph :host-ops ops)))
+    (is-true (editor-handle-key m "" "F1" 0 '()))
+    (is (listp captured-spec))
+    (is (string= "Keyboard Shortcuts" (getf captured-spec :title)))
+    (is (equal *editor-shortcuts* (getf captured-spec :shortcuts)))
+    ;; The spec should be a non-empty list of (binding . description) pairs.
+    (is (plusp (length (getf captured-spec :shortcuts))))
+    (is (every (lambda (pair) (and (consp pair) (stringp (car pair)) (stringp (cdr pair))))
+               (getf captured-spec :shortcuts)))))
