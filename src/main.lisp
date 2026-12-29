@@ -61,6 +61,9 @@
                (pick-and-load))))
           (pick-and-load)))))
 
+(defun %gtk4-shell-registered-p ()
+  (eq *standalone-shell-fn* #'basic-editor-morph::run-gtk4-editor-shell))
+
 (defun main (&optional (argv (uiop:command-line-arguments)))
   (let* ((file-arg (first argv))
          (morph (make-instance 'basic-editor-morph)))
@@ -69,22 +72,23 @@
       (buffer-set-text (editor-morph-buffer morph)
                        (%read-file-utf8 file-arg)
                        :file-path (namestring (truename file-arg))))
-    (let ((prev-save (basic-editor-morph::%on-save-hook morph))
-          (prev-open (basic-editor-morph::%on-open-hook morph)))
-      (setf (basic-editor-morph::%on-save-hook morph)
-            (lambda (m buf)
-              (%save-buffer-to-host
-               m buf
-               :on-complete (lambda (path)
-                              (when (functionp prev-save)
-                                (funcall prev-save m buf))
-                              path))))
-      (setf (basic-editor-morph::%on-open-hook morph)
-            (lambda (m buf)
-              (%open-file-into-editor
-               m buf
-               (lambda (path)
-                 (when (functionp prev-open)
-                   (funcall prev-open m buf))
-                 path)))))
+    (unless (%gtk4-shell-registered-p)
+      (let ((prev-save (basic-editor-morph::%on-save-hook morph))
+            (prev-open (basic-editor-morph::%on-open-hook morph)))
+        (setf (basic-editor-morph::%on-save-hook morph)
+              (lambda (m buf)
+                (%save-buffer-to-host
+                 m buf
+                 :on-complete (lambda (path)
+                                (when (functionp prev-save)
+                                  (funcall prev-save m buf))
+                                path))))
+        (setf (basic-editor-morph::%on-open-hook morph)
+              (lambda (m buf)
+                (%open-file-into-editor
+                 m buf
+                 (lambda (path)
+                   (when (functionp prev-open)
+                     (funcall prev-open m buf))
+                   path))))))
     (run-standalone-editor-shell morph)))
