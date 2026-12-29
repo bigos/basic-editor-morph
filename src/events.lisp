@@ -122,6 +122,27 @@
       ((and ctrl-p (string-equal key-name "o"))
        (editor-open morph)
        t)
+      ((and ctrl-p (string-equal key-name "n"))
+       (let ((ops (editor-morph-host-ops morph)))
+         (labels ((do-new ()
+                    (buffer-set-text buf "" :mark-modified-p nil)
+                    (setf (buffer-file-path buf) nil)
+                    (search-end st)
+                    (%invalidate-editor-layout morph)
+                    (%ensure-cursor-visible morph)
+                    (%notify-change morph)))
+           (if (buffer-modified-p buf)
+               (host-confirm-discard ops
+                                     "Discard unsaved changes and create a new file?"
+                                     (lambda (discard-p)
+                                       (when discard-p (do-new))))
+               (do-new))))
+       t)
+      ((and ctrl-p (string-equal key-name "q"))
+       ;; The modified-buffer guard for quit lives in the host's close path
+       ;; (e.g. GTK4 close-request); CTRL-Q just requests the quit.
+       (host-quit (editor-morph-host-ops morph))
+       t)
       ((and ctrl-p (string-equal key-name "s") shift-p)
        (editor-save-as morph)
        t)
