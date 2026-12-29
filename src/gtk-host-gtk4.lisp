@@ -376,7 +376,7 @@
          (text (with-output-to-string (out)
                  (dolist (pair shortcuts)
                    (format out "~12A  ~A~%" (car pair) (cdr pair)))))
-         (label (gtk4:make-label :label text))
+         (label (gtk4:make-label :str text))
          (close (gtk4:make-button :label "Close")))
     (setf (gtk4:window-title dialog) title
           (gtk4:window-modal-p dialog) t
