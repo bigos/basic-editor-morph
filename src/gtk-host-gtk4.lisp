@@ -116,7 +116,9 @@
        (if (and buf (buffer-modified-p buf))
            (%gtk-confirm-discard-dialog (gtk4-host-window host) prompt callback)
            (funcall callback t))))
-   :quit-fn (lambda () (%gtk-request-host-close host))
+   :quit-fn (lambda ()
+              (setf (gtk4-host-close-approved-p host) t)
+              (%gtk-request-host-close host))
    :clipboard-get-fn
    (lambda (callback)
      (%gtk-clipboard-read-text (gtk4-host-window host) callback))

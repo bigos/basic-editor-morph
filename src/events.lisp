@@ -139,9 +139,15 @@
                (do-new))))
        t)
       ((and ctrl-p (string-equal key-name "q"))
-       ;; The modified-buffer guard for quit lives in the host's close path
-       ;; (e.g. GTK4 close-request); CTRL-Q just requests the quit.
-       (host-quit (editor-morph-host-ops morph))
+       (let ((ops (editor-morph-host-ops morph)))
+         (if (buffer-modified-p buf)
+             (host-confirm-discard
+              ops
+              "Discard unsaved changes and quit?"
+              (lambda (discard-p)
+                (when discard-p
+                  (host-quit ops))))
+             (host-quit ops)))
        t)
       ((and ctrl-p (string-equal key-name "s") shift-p)
        (editor-save-as morph)
