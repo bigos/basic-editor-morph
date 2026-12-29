@@ -56,19 +56,21 @@
 (test keybindings-undo-redo-find-escape-and-resize
   (let* ((m (make-instance 'basic-editor-morph))
          (buf (editor-morph-buffer m)))
-    ;; Insert and undo/redo via Ctrl-z, Ctrl-Shift-z, Ctrl-y
+    ;; Insert and undo/redo via Ctrl-z, Ctrl-Shift-z, Ctrl-y. Consecutive
+    ;; single-char inserts coalesce into one undo step, so "ab" undoes to ""
+    ;; in one Ctrl-z.
     (editor-handle-key m "a" "a" 0 '())
     (editor-handle-key m "b" "b" 0 '())
     (is (string= "ab" (buffer-string buf)))
 
     (editor-handle-key m "" "z" 0 '(:ctrl))
-    (is (string= "a" (buffer-string buf)))
+    (is (string= "" (buffer-string buf)))
 
     (editor-handle-key m "" "z" 0 '(:ctrl :shift))
     (is (string= "ab" (buffer-string buf)))
 
     (editor-handle-key m "" "z" 0 '(:ctrl))
-    (is (string= "a" (buffer-string buf)))
+    (is (string= "" (buffer-string buf)))
 
     (editor-handle-key m "" "y" 0 '(:ctrl))
     (is (string= "ab" (buffer-string buf)))
