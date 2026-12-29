@@ -636,32 +636,6 @@
       (setf (gtk4:window-transient-for dialog) parent))
     (gtk4:window-present dialog)))
 
-(defun %install-morph-hooks (host morph)
-  (setf (editor-morph-host-ops morph) (%make-gtk4-host-ops host morph))
-  (setf (%on-change-hook morph)
-        (lambda (m _buf)
-          (declare (ignore _buf))
-          (%note-morph-damage host m)))
-  (setf (%on-cursor-move-hook morph)
-        (lambda (m _buf)
-          (declare (ignore _buf))
-          (%note-morph-damage host m)))
-  (setf (%on-save-hook morph)
-        (lambda (m buf)
-          (basic-editor-morph-app::%save-buffer-to-host
-           m buf
-           :on-complete (lambda (_path)
-                          (declare (ignore _path))
-                          (%sync-window-title host)))))
-  (setf (%on-open-hook morph)
-        (lambda (m buf)
-          (basic-editor-morph-app::%open-file-into-editor
-           m buf
-           (lambda (_path)
-             (declare (ignore _path))
-             (%invalidate-editor-layout m)
-             (%note-morph-damage host m))))))
-
 (defun run-gtk4-editor-shell (morph)
   "Create and run the standalone GTK4/Cairo editor window for MORPH."
   (multiple-value-bind (width height)
