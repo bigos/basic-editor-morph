@@ -2,7 +2,6 @@
 
 (defclass/std editor-search-state ()
   ((query :std "" :type string :accessor search-query)
-   (origin :std 0 :type integer :accessor search-origin)
    (last-match :std nil :type (or null integer) :accessor search-last-match)
    (active-p :std nil :type boolean :accessor search-active-p)))
 
@@ -10,8 +9,8 @@
   (make-instance 'editor-search-state))
 
 (defun search-begin (state &optional (origin 0))
+  (declare (ignore origin))
   (setf (search-query state) ""
-        (search-origin state) (max 0 origin)
         (search-last-match state) nil
         (search-active-p state) t)
   state)
