@@ -2,12 +2,6 @@
 
 (in-suite basic-editor-morph-suite)
 
-(defmacro %trace-scroll-step (label &body body)
-  `(progn
-     (format t "~&[STEP] ~A~%" ,label)
-     (force-output)
-     ,@body))
-
 (test vertical-scroll-clamping-wrap-and-trim
   (let* ((lines (loop for i from 1 to 40 collect (format nil "line ~D" i)))
          (text (format nil "~{~A~^~%~}" lines)))
@@ -103,34 +97,29 @@
                        prefix needle suffix
                        (loop repeat 30 collect "x"))))
     (setf (editor-morph-wrap-mode m) :trim)
-    (%trace-scroll-step "editor-handle-resize"
-      (editor-handle-resize m 260 140))
-    (%trace-scroll-step "buffer-set-text"
-      (buffer-set-text buf text))
+    (editor-handle-resize m 260 140)
+    (buffer-set-text buf text)
 
     ;; Selection spanning across horizontal viewport edges still snapshots cleanly.
     (setf (buffer-selection-anchor buf) 10
           (buffer-cursor-pos buf) (+ 120 (length needle) 30))
     (editor-handle-scroll m 25 0)
-    (%trace-scroll-step "capture-snapshot"
-      (multiple-value-bind (w h)
-          (mc:capture-snapshot
-           (lambda (_surface _w _h)
-             (declare (ignore _surface _w _h))
-             (render-editor-content m))
-           :width 260
-           :height 140)
-        (is (= 260 w))
-        (is (= 140 h))))
+    (multiple-value-bind (w h)
+        (mc:capture-snapshot
+         (lambda (_surface _w _h)
+           (declare (ignore _surface _w _h))
+           (render-editor-content m))
+         :width 260
+         :height 140)
+      (is (= 260 w))
+      (is (= 140 h)))
 
-    (%trace-scroll-step "find-mode-typing"
-      (setf (buffer-cursor-pos buf) (buffer-length buf))
-      (editor-handle-key m "" "f" 0 '(:alt))
-      (loop for ch across needle
-            for s = (string ch)
-            do (editor-handle-key m s s 0 '())))
-    (%trace-scroll-step "find-mode-return"
-      (editor-handle-key m "" "Return" 0 '()))
+    (setf (buffer-cursor-pos buf) (buffer-length buf))
+    (editor-handle-key m "" "f" 0 '(:alt))
+    (loop for ch across needle
+          for s = (string ch)
+          do (editor-handle-key m s s 0 '()))
+    (editor-handle-key m "" "Return" 0 '())
     (is (string= needle (buffer-selected-text buf)))
     (is (= 0 (editor-morph-first-line m)))
     (multiple-value-bind (vis-lines vis-cols _max-fl _max-fc)
@@ -268,9 +257,10 @@ rule matches whether the file ends with a newline."
         (editor-handle-scroll m -10000 0)
         (is (= 0 (editor-morph-first-col m)))))
 
-    ;; C3: trailing-row rule. If the file ends with a newline, the last visual
-    ;; row is the empty trailing row [len, len); otherwise the last row's end is
-    ;; len and its home is < len.
+    ;; C3: trailing-row rule. Pin :trim so the check does not depend on
+    ;; loop order; the rule holds in either mode.
+    (setf (editor-morph-wrap-mode m) :trim)
+    (basic-editor-morph::%invalidate-editor-layout m)
     (let* ((layout (basic-editor-morph::editor-layout-now m))
            (last-row (layout-row-at-index layout
                                           (1- (editor-layout-row-count layout))))

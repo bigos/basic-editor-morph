@@ -1,7 +1,8 @@
 (in-package #:basic-editor-morph-test)
 
 (def-suite host-protocol-suite
-  :description "Host protocol and quit-guard tests for basic-editor-morph.")
+  :description "Host protocol and quit-guard tests for basic-editor-morph."
+  :in basic-editor-morph-suite)
 
 (in-suite host-protocol-suite)
 

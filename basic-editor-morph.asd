@@ -21,7 +21,9 @@
 
 (defsystem "basic-editor-morph/tests"
   :description "Tests for basic-editor-morph"
-  :depends-on (#:basic-editor-morph #:fiveam)
+  :depends-on (#:basic-editor-morph
+               #:basic-editor-morph/gtk4
+               #:fiveam)
   :pathname "tests/"
   :serial t
   :components ((:module "editor_example_texts"
