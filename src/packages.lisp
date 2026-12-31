@@ -20,6 +20,12 @@
    #:host-help-dialog
    #:host-steal-focus
 
+   ;; File I/O
+   #:%read-file-utf8
+   #:%write-file-utf8
+   #:%save-buffer-to-host
+   #:%open-file-into-editor
+
    ;; Buffer & history
    #:editor-buffer
    #:make-editor-buffer

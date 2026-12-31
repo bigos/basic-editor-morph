@@ -17,27 +17,6 @@
   (check-type fn (or null function symbol))
   (setf *standalone-shell-fn* fn))
 
-(defun %read-file-utf8 (path)
-  (with-open-file (in path :direction :input :external-format :utf-8)
-    (let* ((len (file-length in))
-           (buf (make-string (if (integerp len) len 0))))
-      (if (plusp (length buf))
-          (let ((n (read-sequence buf in)))
-            (subseq buf 0 n))
-          (with-output-to-string (out)
-            (loop for ch = (read-char in nil nil)
-                  while ch do (write-char ch out)))))))
-
-(defun %write-file-utf8 (path text)
-  (let ((pathname (pathname path)))
-    (ensure-directories-exist pathname)
-    (with-open-file (out pathname :direction :output
-                                  :if-exists :supersede
-                                  :if-does-not-exist :create
-                                  :external-format :utf-8)
-      (write-string (or text "") out))
-    (namestring (truename pathname))))
-
 (defun make-standalone-host-ops (morph &key (clipboard-text ""))
   "Build EDITOR-HOST-OPS for standalone CLI/headless runs; swap clipboard/dialog
 callbacks in a platform shell when attaching a live GTK4 window."
