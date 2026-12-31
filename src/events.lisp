@@ -321,6 +321,7 @@
     (setf (editor-morph-wrap-column morph)
           (max 10 (floor inner-w (max 1 char-w)))))
   (%invalidate-editor-layout morph)
+  (%sync-scrollbars-from-editor morph)
   (%ensure-cursor-visible morph)
   (%clamp-scroll-offsets morph)
   (bm:layout-submorphs morph)
