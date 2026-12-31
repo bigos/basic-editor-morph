@@ -1,5 +1,9 @@
 (in-package #:basic-editor-morph)
 
+(defvar *syncing-scrollbars-p* nil
+  "Dynamic re-entrancy guard preventing feedback loops between editor scroll offsets
+and child scrollbar-morph callbacks.")
+
 (defclass/std basic-editor-morph (bm:pluggable-scroll-pane)
   ((buffer :std (make-editor-buffer) :accessor editor-morph-buffer)
    (host-ops :std (make-headless-editor-host-ops) :accessor editor-morph-host-ops)
@@ -18,6 +22,87 @@
    (on-save :std nil :accessor %on-save-hook)
    (on-open :std nil :accessor %on-open-hook)))
 
+(defun %editor-v-scrollbar-callback (morph)
+  (lambda (_sb value)
+    (declare (ignore _sb))
+    (unless *syncing-scrollbars-p*
+      (multiple-value-bind (_vis-lines _vis-cols max-first-line _max-fc)
+          (%editor-visible-bounds morph)
+        (declare (ignore _vis-lines _vis-cols _max-fc))
+        (let ((new-fl (max 0 (min max-first-line (round value)))))
+          (unless (= new-fl (editor-morph-first-line morph))
+            (setf (editor-morph-first-line morph) new-fl)
+            (bm:record-morph-damage morph)))))))
+
+(defun %editor-h-scrollbar-callback (morph)
+  (lambda (_sb value)
+    (declare (ignore _sb))
+    (unless *syncing-scrollbars-p*
+      (multiple-value-bind (_vis-lines _vis-cols _max-fl max-first-col)
+          (%editor-visible-bounds morph)
+        (declare (ignore _vis-lines _vis-cols _max-fl))
+        (let ((new-fc (if (eq (editor-morph-wrap-mode morph) :wrap)
+                          0
+                          (max 0 (min max-first-col (round value))))))
+          (unless (= new-fc (editor-morph-first-col morph))
+            (setf (editor-morph-first-col morph) new-fc)
+            (bm:record-morph-damage morph)))))))
+
+(defun %install-editor-scrollbars (morph)
+  "Attach reusable vertical and horizontal scrollbar-morph submorphs to MORPH."
+  (let* ((vbar (or (and (slot-boundp morph 'bm:v-scroll-bar)
+                        (bm:v-scroll-bar morph))
+                   (make-instance 'bm:scrollbar-morph
+                                  :orientation :vertical
+                                  :thickness 14)))
+         (hbar (or (and (slot-boundp morph 'bm:h-scroll-bar)
+                        (bm:h-scroll-bar morph))
+                   (make-instance 'bm:scrollbar-morph
+                                  :orientation :horizontal
+                                  :thickness 14))))
+    (setf (bm:orientation vbar) :vertical
+          (bm:orientation hbar) :horizontal
+          (bm:on-scroll vbar) (%editor-v-scrollbar-callback morph)
+          (bm:on-scroll hbar) (%editor-h-scrollbar-callback morph)
+          (bm:v-scroll-bar morph) vbar
+          (bm:h-scroll-bar morph) hbar
+          (bm:hides-scroll-bars morph) :auto)
+    (bm:with-deferred-layout ()
+      (unless (member vbar (bm:submorphs morph) :test #'eq)
+        (bm:add-morph morph vbar))
+      (unless (member hbar (bm:submorphs morph) :test #'eq)
+        (bm:add-morph morph hbar)))))
+
+(defun %sync-scrollbars-from-editor (morph)
+  "Push editor layout/viewport ranges and current scroll offsets into child scrollbars
+without re-triggering their ON-SCROLL callbacks."
+  (let* ((vbar (and (slot-boundp morph 'bm:v-scroll-bar) (bm:v-scroll-bar morph)))
+         (hbar (and (slot-boundp morph 'bm:h-scroll-bar) (bm:h-scroll-bar morph)))
+         (layout (editor-layout-now morph))
+         (row-count (editor-layout-row-count layout))
+         (max-col (editor-layout-max-col layout))
+         (wrap-p (eq (editor-morph-wrap-mode morph) :wrap)))
+    (multiple-value-bind (vis-lines vis-cols _max-fl _max-fc)
+        (%editor-visible-bounds morph)
+      (declare (ignore _max-fl _max-fc))
+      (let ((*syncing-scrollbars-p* t))
+        (when vbar
+          (bm:set-scrollbar-range vbar row-count vis-lines
+                                  :page-size (max 1 vis-lines)
+                                  :step-size 1)
+          (bm:set-scrollbar-value vbar (editor-morph-first-line morph) :notify-p nil))
+        (when hbar
+          (if wrap-p
+              (progn
+                (bm:set-scrollbar-range hbar 0 0 :page-size 1 :step-size 1)
+                (bm:set-scrollbar-value hbar 0 :notify-p nil))
+              (progn
+                (bm:set-scrollbar-range hbar max-col vis-cols
+                                        :page-size (max 1 vis-cols)
+                                        :step-size 1)
+                (bm:set-scrollbar-value hbar (editor-morph-first-col morph)
+                                        :notify-p nil))))))))
+
 (defmethod initialize-instance :after ((morph basic-editor-morph)
                                        &key (buffer nil buffer-p)
                                          (host-ops nil host-ops-p)
@@ -32,7 +117,9 @@
   (unless (slot-boundp morph 'bm:color)
     (setf (bm:color morph) "white"))
   (unless (slot-boundp morph 'bm:border-color)
-    (setf (bm:border-color morph) "gray")))
+    (setf (bm:border-color morph) "gray"))
+  (%install-editor-scrollbars morph)
+  (%sync-scrollbars-from-editor morph))
 
 (defmethod bm:accepts-keyboard-focus-p ((morph basic-editor-morph))
   t)
@@ -99,16 +186,46 @@
          (line-h (max (+ size 4) (round (* size 1.35)))))
     (values char-w line-h)))
 
+(defun %editor-scrollbar-thickness (morph axis)
+  (let* ((vbar (and (slot-boundp morph 'bm:v-scroll-bar) (bm:v-scroll-bar morph)))
+         (hbar (and (slot-boundp morph 'bm:h-scroll-bar) (bm:h-scroll-bar morph)))
+         (layout (editor-layout-now morph))
+         (size (max 8 (or (editor-morph-font-size morph) 16)))
+         (char-w (max 6 (round (* size 0.6))))
+         (line-h (max (+ size 4) (round (* size 1.35))))
+         (ext (bm:extent morph))
+         (w (if (and ext (bm:x ext)) (bm:x ext) 800))
+         (h (if (and ext (bm:y ext)) (bm:y ext) 600))
+         (status-h (if (editor-morph-show-status-p morph) 24 0))
+         (body-h (max 20 (- h status-h)))
+         (gutter-w 44)
+         (pad-x 8)
+         (pad-y 6)
+         (v-thick (if vbar (max 1 (round (or (bm:thickness vbar) 14))) 14))
+         (h-thick (if hbar (max 1 (round (or (bm:thickness hbar) 14))) 14))
+         (vis-lines (max 1 (floor (max 16 (- body-h (* 2 pad-y))) (max 1 line-h))))
+         (vis-cols (max 1 (floor (max 20 (- w gutter-w (* 2 pad-x))) (max 1 char-w))))
+         (show-v (and vbar (> (editor-layout-row-count layout) vis-lines)))
+         (show-h (and hbar
+                      (not (eq (editor-morph-wrap-mode morph) :wrap))
+                      (> (editor-layout-max-col layout) vis-cols))))
+    (ecase axis
+      (:vertical (if show-v v-thick 0))
+      (:horizontal (if show-h h-thick 0)))))
+
 (defun %editor-viewport-metrics (morph)
   (let* ((ext (bm:extent morph))
          (w (if (and ext (bm:x ext)) (bm:x ext) 800))
          (h (if (and ext (bm:y ext)) (bm:y ext) 600))
          (status-h (if (editor-morph-show-status-p morph) 24 0))
+         (v-sb-w (%editor-scrollbar-thickness morph :vertical))
+         (h-sb-h (%editor-scrollbar-thickness morph :horizontal))
          (gutter-w 44)
          (pad-x 8)
          (pad-y 6)
-         (body-h (max 20 (- h status-h)))
-         (inner-w (max 20 (- w gutter-w (* 2 pad-x))))
+         (body-h (max 20 (- h status-h h-sb-h)))
+         (body-w (max 20 (- w v-sb-w)))
+         (inner-w (max 20 (- body-w gutter-w (* 2 pad-x))))
          (inner-h (max 16 (- body-h (* 2 pad-y)))))
     (multiple-value-bind (char-w line-h) (%editor-char-metrics morph)
       (values w h status-h gutter-w pad-x pad-y body-h inner-w inner-h char-w line-h))))
@@ -135,11 +252,13 @@
     (let* ((old-fl (editor-morph-first-line morph))
            (old-fc (editor-morph-first-col morph))
            (new-fl (max 0 (min max-first-line old-fl)))
-           (new-fc (max 0 (min max-first-col old-fc))))
-      (when (or (/= new-fl old-fl) (/= new-fc old-fc))
+           (new-fc (max 0 (min max-first-col old-fc)))
+           (changed-p (or (/= new-fl old-fl) (/= new-fc old-fc))))
+      (when changed-p
         (setf (editor-morph-first-line morph) new-fl
-              (editor-morph-first-col morph) new-fc)
-        t))))
+              (editor-morph-first-col morph) new-fc))
+      (%sync-scrollbars-from-editor morph)
+      changed-p)))
 
 (defun %ensure-cursor-visible (morph)
   (let* ((buf (editor-morph-buffer morph))
@@ -298,7 +417,8 @@
   (declare (ignore value))
   (when (eq (editor-morph-wrap-mode morph) :wrap)
     (setf (editor-morph-first-col morph) 0))
-  (%invalidate-editor-layout morph))
+  (%invalidate-editor-layout morph)
+  (%sync-scrollbars-from-editor morph))
 
 (defun editor-copy (morph)
   (let ((selected (buffer-selected-text (editor-morph-buffer morph))))
