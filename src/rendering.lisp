@@ -29,6 +29,7 @@
 (defun render-editor-content (morph)
   (multiple-value-bind (w h status-h gutter-w pad-x pad-y body-h inner-w inner-h char-w line-h)
       (%editor-viewport-metrics morph)
+    (declare (ignore body-h))
     (let* ((buf (editor-morph-buffer morph))
            (str (buffer-string buf))
            (layout (editor-layout-now morph))
@@ -117,7 +118,7 @@
         (cairo:rectangle pane-w pane-h v-sb-w h-sb-h)
         (cairo:fill-path))
 
-      ;; Optional status strip
+      ;; Optional status strip (sits below the H scrollbar)
       (when (editor-morph-show-status-p morph)
         (let ((status-y (+ pane-h h-sb-h)))
           (mc:set-rgba "gainsboro")
@@ -132,6 +133,47 @@
       (cairo:set-line-width 1.0)
       (cairo:rectangle 0.5 0.5 (max 0 (- w 1)) (max 0 (- h 1)))
       (cairo:stroke))))
+
+(defmethod bm:layout-submorphs ((morph basic-editor-morph))
+  (let* ((ext (bm:ensure-extent morph))
+         (w (max 0 (or (bm:x ext) 0)))
+         (h (max 0 (or (bm:y ext) 0)))
+         (status-h (if (editor-morph-show-status-p morph) 24 0))
+         (pane-area-h (max 0 (- h status-h)))
+         (vbar (and (slot-boundp morph 'bm:v-scroll-bar) (bm:v-scroll-bar morph)))
+         (hbar (and (slot-boundp morph 'bm:h-scroll-bar) (bm:h-scroll-bar morph)))
+         (v-thick (%editor-scrollbar-thickness morph :vertical))
+         (h-thick (%editor-scrollbar-thickness morph :horizontal))
+         (show-v (and vbar (plusp v-thick)))
+         (show-h (and hbar (plusp h-thick)))
+         (vw (max 0 (- w (if show-v v-thick 0))))
+         (vh (max 0 (- pane-area-h (if show-h h-thick 0)))))
+    (when vbar
+      (let ((vext (bm:ensure-extent vbar)))
+        (if show-v
+            (progn
+              (setf (bm:x vext) v-thick
+                    (bm:y vext) vh
+                    (bm:viewport-extent vbar) vh)
+              (bm:set-location-xy vbar vw 0))
+            (progn
+              (setf (bm:x vext) 0
+                    (bm:y vext) 0
+                    (bm:dragging-p vbar) nil
+                    (bm:drag-offset vbar) 0)))))
+    (when hbar
+      (let ((hext (bm:ensure-extent hbar)))
+        (if show-h
+            (progn
+              (setf (bm:x hext) vw
+                    (bm:y hext) h-thick
+                    (bm:viewport-extent hbar) vw)
+              (bm:set-location-xy hbar 0 vh))
+            (progn
+              (setf (bm:x hext) 0
+                    (bm:y hext) 0
+                    (bm:dragging-p hbar) nil
+                    (bm:drag-offset hbar) 0)))))))
 
 (defmethod bm:render ((morph basic-editor-morph))
   (%sync-scrollbars-from-editor morph)
