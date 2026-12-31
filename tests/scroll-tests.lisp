@@ -191,3 +191,94 @@
       (editor-handle-mouse-button m :pressed 1 (+ vx 2) (+ vy 2))
       (is (eq m (bm:world-keyboard-focus world)))
       (editor-handle-mouse-button m :released 1 (+ vx 2) (+ vy 2)))))
+
+;;; ======================= fixture-driven scrolling ===========================
+(defun %example-text-path (filename)
+  "Resolve FILENAME under the editor_example_texts static module of
+:basic-editor-morph/tests. Signals a clear error if the system or static
+file component cannot be found."
+  (let* ((system (asdf:find-system :basic-editor-morph/tests nil))
+         (component (and system
+                         (asdf:find-component system
+                                              (list "editor_example_texts" filename)))))
+    (unless system
+      (error "Cannot find ASDF system :basic-editor-morph/tests"))
+    (unless component
+      (error "Cannot find static-file component ~S in editor_example_texts of :basic-editor-morph/tests"
+             filename))
+    (asdf:component-pathname component)))
+
+(defun %example-text-content (filename)
+  "Read FILENAME from editor_example_texts as UTF-8 and return its string contents."
+  (uiop:read-file-string (%example-text-path filename) :external-format :utf-8))
+
+(test few-pages-fixture-content-and-scrolling
+  "Load few-pages-with-long-lines.txt and verify: multibyte UTF-8 round-trips,
+the fixture spans multiple pages in both :wrap and :trim modes, the long line
+gives a large max-col in :trim, scroll offsets clamp, and the trailing-row
+rule matches whether the file ends with a newline."
+  (let* ((text (%example-text-content "few-pages-with-long-lines.txt"))
+         (m (make-instance 'basic-editor-morph))
+         (buf (editor-morph-buffer m)))
+    ;; Gross sanity: the fixture is a real, non-trivial text.
+    (is (> (length text) 1000))
+
+    ;; Multibyte UTF-8 round-trip: Latin-1 (French), Polish, Cyrillic, Greek, Hebrew.
+    (dolist (needle (list "crème brûlée"
+                          "Mężczyźni"
+                          "Мужчины"
+                          "ἀγάπη"
+                          "אָדָ֥ם"))
+      (is (search needle text)
+          "fixture should contain ~S" needle))
+
+    ;; Put the text in the editor and give it a small viewport.
+    (editor-handle-resize m 320 140)
+    (buffer-set-text buf text)
+    (basic-editor-morph::%invalidate-editor-layout m)
+
+    ;; The buffer holds exactly the text read from disk (no loss, no mangling).
+    (is (string= text (buffer-string buf)))
+
+    (dolist (mode '(:wrap :trim))
+      (setf (editor-morph-wrap-mode m) mode)
+      (basic-editor-morph::%invalidate-editor-layout m)
+      (multiple-value-bind (vis-lines vis-cols max-fl max-fc)
+          (basic-editor-morph::%editor-visible-bounds m)
+        (declare (ignore vis-cols))
+        (let ((layout (basic-editor-morph::editor-layout-now m)))
+          ;; B1: "few pages" — more than two screenfuls of visual rows.
+          (is (> (editor-layout-row-count layout) (* 2 vis-lines))
+              "expected more than 2 pages of visual rows in ~S mode" mode)
+          ;; B4: the long Lorem line is much longer than a viewport in :trim.
+          (when (eq mode :trim)
+            (is (> (editor-layout-max-col layout) 200)
+                "expected a very long line in :trim mode")))
+        ;; Scroll clamping: wheel down past EOF clamps to max-first-line.
+        (editor-handle-scroll m 0 10000)
+        (is (= max-fl (editor-morph-first-line m)))
+        ;; Scroll back to top.
+        (editor-handle-scroll m 0 -10000)
+        (is (= 0 (editor-morph-first-line m)))
+        ;; Horizontal scroll: :trim scrolls and clamps; :wrap stays at col 0.
+        (editor-handle-scroll m 10000 0)
+        (if (eq mode :trim)
+            (is (= max-fc (editor-morph-first-col m)))
+            (is (= 0 (editor-morph-first-col m))))
+        (editor-handle-scroll m -10000 0)
+        (is (= 0 (editor-morph-first-col m)))))
+
+    ;; C3: trailing-row rule. If the file ends with a newline, the last visual
+    ;; row is the empty trailing row [len, len); otherwise the last row's end is
+    ;; len and its home is < len.
+    (let* ((layout (basic-editor-morph::editor-layout-now m))
+           (last-row (layout-row-at-index layout
+                                          (1- (editor-layout-row-count layout))))
+           (len (length text)))
+      (if (char= #\Newline (char text (1- len)))
+          (progn
+            (is (= len (visual-row-home last-row)))
+            (is (= len (visual-row-end last-row))))
+          (progn
+            (is (< (visual-row-home last-row) len))
+            (is (= len (visual-row-end last-row))))))))

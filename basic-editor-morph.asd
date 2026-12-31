@@ -24,9 +24,9 @@
   :depends-on (#:basic-editor-morph #:fiveam)
   :pathname "tests/"
   :serial t
-  :components ((:file "test-packages")
-               (:module "editor_example_texts"
+  :components ((:module "editor_example_texts"
                 :components ((:static-file "few-pages-with-long-lines.txt")))
+               (:file "test-packages")
                (:file "host-protocol-tests")
                (:file "buffer-tests")
                (:file "layout-search-tests")
