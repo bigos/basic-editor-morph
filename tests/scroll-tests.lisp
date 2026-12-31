@@ -143,3 +143,51 @@
           (is (< start-row (+ (editor-morph-first-line m) vis-lines)))
           (when (< (length needle) vis-cols)
             (is (<= (editor-morph-first-col m) start-col))))))))
+
+(test editor-composite-scrollbar-visibility-and-sync
+  (let* ((world (make-instance 'bm:world-morph))
+         (m (make-instance 'basic-editor-morph))
+         (buf (editor-morph-buffer m))
+         (vbar (bm:v-scroll-bar m))
+         (hbar (bm:h-scroll-bar m))
+         (long-text (format nil "~{~A~^~%~}"
+                            (loop for i from 1 to 40
+                                  collect (format nil "line-~2,'0D-~A"
+                                                  i (make-string 120 :initial-element #\x))))))
+    (bm:add-morph world m)
+    (editor-handle-resize m 320 140)
+    (buffer-set-text buf long-text)
+    (basic-editor-morph::%invalidate-editor-layout m)
+    (basic-editor-morph::%clamp-scroll-offsets m)
+    (bm:layout-submorphs m)
+
+    ;; :wrap mode hides the horizontal bar and shows the vertical bar.
+    (is-true (typep vbar 'bm:scrollbar-morph))
+    (is-true (typep hbar 'bm:scrollbar-morph))
+    (is (> (bm:x (bm:extent vbar)) 0))
+    (is (= 0 (bm:y (bm:extent hbar))))
+
+    ;; :trim mode enables both bars.
+    (editor-toggle-wrap m)
+    (bm:layout-submorphs m)
+    (is (eq :trim (editor-morph-wrap-mode m)))
+    (is (> (bm:x (bm:extent vbar)) 0))
+    (is (> (bm:y (bm:extent hbar)) 0))
+
+    ;; Wheel scroll updates scrollbar values without re-entering callbacks.
+    (editor-handle-scroll m 5 4)
+    (is (= (editor-morph-first-line m) (round (bm:scroll-value vbar))))
+    (is (= (editor-morph-first-col m) (round (bm:scroll-value hbar))))
+
+    ;; Programmatic scrollbar change updates the editor offset.
+    (bm:set-scrollbar-value vbar 10 :notify-p t)
+    (is (= 10 (editor-morph-first-line m)))
+    (bm:set-scrollbar-value hbar 12 :notify-p t)
+    (is (= 12 (editor-morph-first-col m)))
+
+    ;; Clicking a scrollbar keeps keyboard focus on the editor morph.
+    (setf (bm:world-keyboard-focus world) m)
+    (multiple-value-bind (vx vy) (bm:morph-global-offset vbar)
+      (editor-handle-mouse-button m :pressed 1 (+ vx 2) (+ vy 2))
+      (is (eq m (bm:world-keyboard-focus world)))
+      (editor-handle-mouse-button m :released 1 (+ vx 2) (+ vy 2)))))

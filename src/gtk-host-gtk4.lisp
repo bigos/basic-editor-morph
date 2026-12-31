@@ -57,7 +57,9 @@
   (let ((ext (bm:ensure-extent morph)))
     (setf (bm:x ext) width
           (bm:y ext) height)
-    (%invalidate-editor-layout morph)))
+    (%invalidate-editor-layout morph)
+    (%sync-scrollbars-from-editor morph)
+    (bm:layout-submorphs morph)))
 
 (defmethod mc:request-redraw ((host gtk4-editor-host) &optional damage-rects)
   (mc:latch-frame-damage host damage-rects)
@@ -166,8 +168,8 @@
                                   :pixel-based-p nil)))
              (if damage
                  (mc:with-damage-clip (damage)
-                   (render-editor-content morph))
-                 (render-editor-content morph)))
+                   (bm:render-morph morph))
+                 (bm:render-morph morph)))
         (setf (mc:active-damage-rects host) previous-active-damage)))))
 
 (cffi:defcallback %gtk4-draw-func :void ((area :pointer)

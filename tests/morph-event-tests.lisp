@@ -28,9 +28,9 @@
         (multiple-value-bind (r c) (pos-to-row-col layout len)
           (is (= len (row-col-to-pos layout r c))))))
 
-    ;; :trim mode horizontal scrolling
     (setf (editor-morph-wrap-mode m) :trim)
     (buffer-set-text buf (make-string 160 :initial-element #\x))
+    (basic-editor-morph::%invalidate-editor-layout m)
     (editor-handle-scroll m 2 0)
     (is (> (editor-morph-first-col m) 0))
 
