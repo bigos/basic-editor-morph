@@ -2,51 +2,52 @@ This is an example file that is supposed to have few pages of text with some lon
 lines. By long lines I mean a line where it spans over several lines in wrap mode
 and a significant portion of the line is hidden in the trim mode.
 
+
 The following text has good chance of being spread over many  lines, so it will
 be good for testing horizontal scrolling.
 
 Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since 1966, when designers at Letraset and James Mosley, the librarian at St Bride Printing Library in London, took a 1914 Cicero translation and scrambled it to make dummy text for Letraset's Body Type sheets. It has survived not only many decades, but also the leap into electronic typesetting, remaining essentially unchanged.
 
+
+French can have lots of accents.
+
+À côté du café, Hélène déguste une crème brûlée flambée à l'eau-de-vie, des éclairs au chocolat, un pâté en croûte doré et un bœuf bourguignon servi à l'assiette, puis achète du pain frais à la boulangerie.
+
+Polish can have many problematic characters.
+„Mężczyźni często biorą ciężką książkę i siadają z nią pod gęstym dębem, gdzie bąki brzęczą nad łąką.”
+
+But Russian is even more challenging.
+«Мужчины часто берут тяжёлую книгу и садятся с ней под густым дубом, где шмели жужжат над лугом».
+
+
 There is also a problem of the text that may have shorter lines, but still it
 will be useful for testing vertical scrolling.
 
 The First of Chronicles
-1 Adam,
-Seth,
-Eʹnosh,
+1 Adam, Seth, Eʹnosh,
 2 Keʹnan, Ma·halʹa·lel, Jaʹred,
 3 Eʹnoch, Me·thuʹse·lah, Laʹmech,
-4 Noah, Shem, Ham and Jaʹpheth.
+4 Noah,
+Shem, Ham and Jaʹpheth.
 5 The sons of Jaʹpheth were Goʹmer and Maʹgog and Maʹda·i and Jaʹvan and Tuʹbal and Meʹshech and Tiʹras.
-6 And the sons of Goʹmer were Ashʹke·naz and Riʹphath and To·garʹmah.
-7 And the sons of Jaʹvan were E·liʹshah and Tarʹshish, Kitʹtim and Roʹda·nim.
+6 And the sons of Goʹmer were Ashʹke·naz and Riʹphath* and To·garʹmah.
+7 And the sons of Jaʹvan were E·liʹshah and Tarʹshish,* Kitʹtim and Roʹda·nim.*
 8 The sons of Ham were Cush and Mizʹra·im, Put and Caʹnaan.
-9 And the sons of Cush were Seʹba and Havʹi·lah and Sabʹtah and Raʹa·mah and Sabʹte·ca. And the sons of Raʹa·mah were Sheʹba and Deʹdan.
+9 And the sons of Cush were Seʹba and Havʹi·lah and Sabʹtah and Raʹa·mah and Sabʹte·ca.And the sons of Raʹa·mah were Sheʹba and Deʹdan.
 10 And Cush himself became father to Nimʹrod. He it was that made the start in becoming a mighty one in the earth.
-11 As for Mizʹra·im, he became father to Luʹdim and Anʹa·mim and Le·haʹbim and Naph·tuʹhim 12 and Path·ruʹsim and Cas·luʹhim (from among whom the Phi·lisʹtines went forth) and Caphʹto·rim.
-13 As for Caʹnaan, he became father to Siʹdon his firstborn and Heth 14 and the Jebʹu·site and the Amʹor·ite and the Girʹga·shite 15 and the Hiʹvite and the Arkʹite and the Siʹnite 16 and the Arʹvad·ite and the Zemʹa·rite and the Haʹmath·ite.
-17 The sons of Shem were Eʹlam and Asʹshur and Ar·pachʹshad and Lud and Aʹram, And Uz and Hul and Geʹther and Mash.
-18 As for Ar·pachʹshad, he became father to Sheʹlah, and Sheʹlah himself became father to Eʹber.
-19 And to Eʹber two sons were born. The name of the one was Peʹleg, because in his days the earth was divided; and the name of his brother was Jokʹtan.
+11 As for Mizʹra·im, he became father to Luʹdim and Anʹa·mim and Le·haʹbim and Naph·tuʹhim
+12 and Path·ruʹsim and Cas·luʹhim (from among whom the Phi·lisʹtines went forth) and Caphʹto·rim.
+13 As for Caʹnaan, he became father to Siʹdon his firstborn and Heth
+14 and the Jebʹu·site and the Amʹor·ite and the Girʹga·shite
+15 and the Hiʹvite and the Arkʹite and the Siʹnite
+16 and the Arʹvad·ite and the Zemʹa·rite and the Haʹmath·ite.
+17 The sons of Shem were Eʹlam and Asʹshur and Ar·pachʹshad and Lud and Aʹram, And Uz* and Hul and Geʹther and Mash.*
+18 As for Ar·pachʹshad, he became father to Sheʹlah, and Sheʹlah himself became father to Eʹber.
+19 And to Eʹber two sons were born. The name of the one was Peʹleg,* because in his days the earth* was divided; and the name of his brother was Jokʹtan.
 20 As for Jokʹtan, he became father to Al·moʹdad and Sheʹleph and Ha·zar·maʹveth and Jeʹrah
 21 and Ha·doʹram and Uʹzal and Dikʹlah
-22 and Oʹbal and A·bimʹa·el and Sheʹba
+22 and Oʹbal* and A·bimʹa·el and Sheʹba
 23 and Oʹphir and Havʹi·lah and Joʹbab; all these were the sons of Jokʹtan.
 24 Shem, Ar·pachʹshad, Sheʹlah,
-25 Eʹber, Peʹleg, Reʹu, 26 Seʹrug, Naʹhor, Teʹrah,
-27 Aʹbram, that is to say, Abraham.
-28 The sons of Abraham were Isaac and Ishʹma·el.
-29 These are their family origins: Ishʹma·el’s firstborn Ne·baʹioth and Keʹdar and Adʹbe·el and Mibʹsam,
-30 Mishʹma and Duʹmah, Masʹsa, Haʹdad and Teʹma,
-31 Jeʹtur, Naʹphish and Kedʹe·mah. These were the sons of Ishʹma·el.
-32 As for the sons of Ke·tuʹrah, Abraham’s concubine, she gave birth to Zimʹran and Jokʹshan and Meʹdan and Midʹi·an and Ishʹbak and Shuʹah. And the sons of Jokʹshan were Sheʹba and Deʹdan.
-33 And the sons of Midʹi·an were Eʹphah and Eʹpher and Haʹnoch and A·biʹda and El·daʹah. All these were the sons of Ke·tuʹrah.
-34 And Abraham came to be father to Isaac. The sons of Isaac were Eʹsau and Israel.
-35 The sons of Eʹsau were Elʹi·phaz, Reuʹel and Jeʹush and Jaʹlam and Koʹrah.
-36 The sons of Elʹi·phaz were Teʹman and Oʹmar, Zeʹpho and Gaʹtam, Keʹnaz and Timʹna and Amʹa·lek.
-37 The sons of Reuʹel were Naʹhath, Zeʹrah, Shamʹmah and Mizʹzah.
-38 And the sons of Seʹir were Loʹtan and Shoʹbal and Zibʹe·on and Aʹnah and Diʹshon and Eʹzer and Diʹshan.
-39 And the sons of Loʹtan were Hoʹri and Hoʹmam. And Loʹtan’s sister was Timʹna.
-40 The sons of Shoʹbal were Alʹvan and Manʹa·hath and Eʹbal, Sheʹpho and Oʹnam. And the sons of Zibʹe·on were Aʹiah and Aʹnah.
-41 The sons of Aʹnah were Diʹshon. And the sons of Diʹshon were Hemʹdan and Eshʹban and Ithʹran and Cheʹran.
-42 The sons of Eʹzer were Bilʹhan and Zaʹa·van and Aʹkan.
+25 Eʹber, Peʹleg, Reʹu,
+26 Seʹrug, Naʹhor, Teʹrah,
