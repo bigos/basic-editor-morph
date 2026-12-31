@@ -39,10 +39,14 @@
            (last-line (min (editor-layout-row-count layout) (+ first-line vis-lines)))
            (focused-p (%morph-has-focus-p morph))
            (font-size (editor-morph-font-size morph))
-           (baseline-offset (%font-baseline-y font-size)))
-      ;; Background & border
+           (baseline-offset (%font-baseline-y font-size))
+           (v-sb-w (%editor-scrollbar-thickness morph :vertical))
+           (h-sb-h (%editor-scrollbar-thickness morph :horizontal))
+           (pane-w (max 0 (- w v-sb-w)))
+           (pane-h (max 0 (- h status-h h-sb-h))))
+      ;; Background
       (mc:set-rgba (or (bm:color morph) "white"))
-      (cairo:rectangle 0 0 w h)
+      (cairo:rectangle 0 0 pane-w pane-h)
       (cairo:fill-path)
 
       (when (mc:active-cairo-context)
@@ -51,12 +55,11 @@
 
       ;; Gutter background (drawn before the body clip so it is not clipped out)
       (mc:set-rgba "light gray")
-      (cairo:rectangle 0 0 gutter-w body-h)
+      (cairo:rectangle 0 0 gutter-w pane-h)
       (cairo:fill-path)
 
-      ;; Clip to viewport body (full width; the right edge is protected by the
-      ;; end-col clamp in the row loop below)
-      (mc:with-clip-rect (0 0 (max 0 w) body-h)
+      ;; Clip to viewport body
+      (mc:with-clip-rect (0 0 pane-w pane-h)
         (loop for r-idx from first-line below last-line
               for row = (layout-row-at-index layout r-idx)
               for y-top = (+ pad-y (* (- r-idx first-line) line-h))
@@ -105,17 +108,24 @@
       (when focused-p
         (mc:set-rgba "blue")
         (cairo:set-line-width 1.5)
-        (cairo:rectangle 1 1 (max 0 (- w 2)) (max 0 (- body-h 2)))
+        (cairo:rectangle 1 1 (max 0 (- pane-w 2)) (max 0 (- pane-h 2)))
         (cairo:stroke))
+
+      ;; Corner square where V and H scrollbars meet
+      (when (and (plusp v-sb-w) (plusp h-sb-h))
+        (mc:set-rgba "gainsboro")
+        (cairo:rectangle pane-w pane-h v-sb-w h-sb-h)
+        (cairo:fill-path))
 
       ;; Optional status strip
       (when (editor-morph-show-status-p morph)
-        (mc:set-rgba "gainsboro")
-        (cairo:rectangle 0 body-h w status-h)
-        (cairo:fill-path)
-        (mc:set-rgba "black")
-        (cairo:move-to 6 (+ body-h 16))
-        (cairo:show-text (editor-morph-status-text morph)))
+        (let ((status-y (+ pane-h h-sb-h)))
+          (mc:set-rgba "gainsboro")
+          (cairo:rectangle 0 status-y w status-h)
+          (cairo:fill-path)
+          (mc:set-rgba "black")
+          (cairo:move-to 6 (+ status-y 16))
+          (cairo:show-text (editor-morph-status-text morph))))
 
       ;; Outer border
       (mc:set-rgba (or (bm:border-color morph) "gray"))
@@ -124,6 +134,8 @@
       (cairo:stroke))))
 
 (defmethod bm:render ((morph basic-editor-morph))
+  (%sync-scrollbars-from-editor morph)
+  (bm:layout-submorphs morph)
   (render-editor-content morph))
 
 (defun editor-snapshot-png (morph png-path &key (width 600) (height 320))
@@ -131,10 +143,12 @@
     (setf (bm:x ext) width
           (bm:y ext) height))
   (%invalidate-editor-layout morph)
+  (%sync-scrollbars-from-editor morph)
+  (bm:layout-submorphs morph)
   (mc:capture-snapshot
    (lambda (_surface _w _h)
      (declare (ignore _surface _w _h))
-     (render-editor-content morph))
+     (bm:render-morph morph))
    :width width
    :height height
    :png-path png-path))
