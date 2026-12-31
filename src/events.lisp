@@ -35,6 +35,25 @@
       (setf (bm:world-keyboard-focus world) morph)))
   (host-steal-focus (editor-morph-host-ops morph) morph))
 
+(defun %scrollbar-at-point (morph x y)
+  "Return the child scrollbar-morph of MORPH containing (X, Y), or NIL."
+  (dolist (bar (list (and (slot-boundp morph 'bm:v-scroll-bar) (bm:v-scroll-bar morph))
+                     (and (slot-boundp morph 'bm:h-scroll-bar) (bm:h-scroll-bar morph))))
+    (when (and bar
+               (typep bar 'bm:scrollbar-morph)
+               (bm:contains-point-p bar x y))
+      (return bar))))
+
+(defun %active-scrollbar-drag (morph)
+  "Return the child scrollbar-morph of MORPH currently dragging on its world, or NIL."
+  (let* ((world (bm:morph-target-world morph))
+         (pressed (and world (bm:pressed-morph world))))
+    (when (and pressed
+               (typep pressed 'bm:scrollbar-morph)
+               (or (eq pressed (and (slot-boundp morph 'bm:v-scroll-bar) (bm:v-scroll-bar morph)))
+                   (eq pressed (and (slot-boundp morph 'bm:h-scroll-bar) (bm:h-scroll-bar morph)))))
+      pressed)))
+
 (defun %handle-find-key (morph entered key-name mods)
   (let ((st (editor-morph-search morph))
         (buf (editor-morph-buffer morph))
@@ -216,40 +235,61 @@
                     :pad-y pad-y))))
 
 (defun editor-handle-mouse-button (morph event button x y)
-  (let ((buf (editor-morph-buffer morph)))
+  (let ((buf (editor-morph-buffer morph))
+        (drag-bar (%active-scrollbar-drag morph))
+        (hit-bar (%scrollbar-at-point morph x y)))
     (case event
       (:pressed
-       (%focus-morph morph)
-       (let ((pos (%morph-point-to-pos morph x y)))
-         (when (eql button 1)
-           (buffer-clear-selection buf)
-           (setf (buffer-cursor-pos buf) pos
-                 (buffer-goal-col buf) nil
-                 (buffer-selection-anchor buf) pos
-                 (editor-morph-dragging-p morph) t)
-           (%notify-cursor-move morph)))
-       t)
+       (if hit-bar
+           (progn
+             (bm:handle-event-mouse-button hit-bar event button x y)
+             t)
+           (progn
+             (%focus-morph morph)
+             (let ((pos (%morph-point-to-pos morph x y)))
+               (when (eql button 1)
+                 (buffer-clear-selection buf)
+                 (setf (buffer-cursor-pos buf) pos
+                       (buffer-goal-col buf) nil
+                       (buffer-selection-anchor buf) pos
+                       (editor-morph-dragging-p morph) t)
+                 (%notify-cursor-move morph)))
+             t)))
       (:released
-       (when (eql button 1)
-         (setf (editor-morph-dragging-p morph) nil)
-         (multiple-value-bind (s e) (buffer-selection-range buf)
-           (declare (ignore e))
-           (unless s
-             (buffer-clear-selection buf)))
-         (bm:record-morph-damage morph))
-       t)
+       (cond
+         (drag-bar
+          (bm:handle-event-mouse-button drag-bar event button x y)
+          (bm:record-morph-damage morph)
+          t)
+         (hit-bar
+          (bm:handle-event-mouse-button hit-bar event button x y)
+          (bm:record-morph-damage morph)
+          t)
+         (t
+          (when (eql button 1)
+            (setf (editor-morph-dragging-p morph) nil)
+            (multiple-value-bind (s e) (buffer-selection-range buf)
+              (declare (ignore e))
+              (unless s
+                (buffer-clear-selection buf)))
+            (bm:record-morph-damage morph))
+          t)))
       (otherwise nil))))
 
 (defun editor-handle-mouse-motion (morph x y)
-  (when (and (editor-morph-dragging-p morph)
-             (buffer-selection-anchor (editor-morph-buffer morph)))
-    (let* ((buf (editor-morph-buffer morph))
-           (pos (%morph-point-to-pos morph x y)))
-      (unless (eql (buffer-cursor-pos buf) pos)
-        (setf (buffer-cursor-pos buf) pos
-              (buffer-goal-col buf) nil)
-        (%notify-cursor-move morph))
-      t)))
+  (let ((drag-bar (%active-scrollbar-drag morph)))
+    (cond
+      (drag-bar
+       (bm:handle-event-mouse-motion drag-bar x y))
+      ((and (editor-morph-dragging-p morph)
+            (buffer-selection-anchor (editor-morph-buffer morph)))
+       (let* ((buf (editor-morph-buffer morph))
+              (pos (%morph-point-to-pos morph x y)))
+         (unless (eql (buffer-cursor-pos buf) pos)
+           (setf (buffer-cursor-pos buf) pos
+                 (buffer-goal-col buf) nil)
+           (%notify-cursor-move morph))
+         t)))))
 
 (defun editor-handle-scroll (morph dx dy &optional mods)
   (multiple-value-bind (_vis-lines _vis-cols max-first-line max-first-col)
@@ -267,6 +307,7 @@
       (when (or (/= new-fl old-fl) (/= new-fc old-fc))
         (setf (editor-morph-first-line morph) new-fl
               (editor-morph-first-col morph) new-fc)
+        (%sync-scrollbars-from-editor morph)
         (bm:record-morph-damage morph)
         t))))
 
@@ -282,6 +323,7 @@
   (%invalidate-editor-layout morph)
   (%ensure-cursor-visible morph)
   (%clamp-scroll-offsets morph)
+  (bm:layout-submorphs morph)
   (bm:record-morph-damage morph)
   t)
 
