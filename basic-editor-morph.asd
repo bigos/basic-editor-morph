@@ -15,6 +15,7 @@
                (:file "layout")
                (:file "search")
                (:file "editor-morph")
+               (:file "file-io")
                (:file "events")
                (:file "rendering"))
   :in-order-to ((test-op (test-op "basic-editor-morph/tests"))))
