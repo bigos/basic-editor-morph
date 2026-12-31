@@ -27,13 +27,12 @@ The First of Chronicles
 1 Adam, Seth, Eʹnosh,
 2 Keʹnan, Ma·halʹa·lel, Jaʹred,
 3 Eʹnoch, Me·thuʹse·lah, Laʹmech,
-4 Noah,
-Shem, Ham and Jaʹpheth.
+4 Noah, Shem, Ham and Jaʹpheth.
 5 The sons of Jaʹpheth were Goʹmer and Maʹgog and Maʹda·i and Jaʹvan and Tuʹbal and Meʹshech and Tiʹras.
-6 And the sons of Goʹmer were Ashʹke·naz and Riʹphath* and To·garʹmah.
-7 And the sons of Jaʹvan were E·liʹshah and Tarʹshish,* Kitʹtim and Roʹda·nim.*
+6 And the sons of Goʹmer were Ashʹke·naz and Riʹphath and To·garʹmah.
+7 And the sons of Jaʹvan were E·liʹshah and Tarʹshish, Kitʹtim and Roʹda·nim.
 8 The sons of Ham were Cush and Mizʹra·im, Put and Caʹnaan.
-9 And the sons of Cush were Seʹba and Havʹi·lah and Sabʹtah and Raʹa·mah and Sabʹte·ca.And the sons of Raʹa·mah were Sheʹba and Deʹdan.
+9 And the sons of Cush were Seʹba and Havʹi·lah and Sabʹtah and Raʹa·mah and Sabʹte·ca. And the sons of Raʹa·mah were Sheʹba and Deʹdan.
 10 And Cush himself became father to Nimʹrod. He it was that made the start in becoming a mighty one in the earth.
 11 As for Mizʹra·im, he became father to Luʹdim and Anʹa·mim and Le·haʹbim and Naph·tuʹhim
 12 and Path·ruʹsim and Cas·luʹhim (from among whom the Phi·lisʹtines went forth) and Caphʹto·rim.
@@ -41,13 +40,30 @@ Shem, Ham and Jaʹpheth.
 14 and the Jebʹu·site and the Amʹor·ite and the Girʹga·shite
 15 and the Hiʹvite and the Arkʹite and the Siʹnite
 16 and the Arʹvad·ite and the Zemʹa·rite and the Haʹmath·ite.
-17 The sons of Shem were Eʹlam and Asʹshur and Ar·pachʹshad and Lud and Aʹram, And Uz* and Hul and Geʹther and Mash.*
-18 As for Ar·pachʹshad, he became father to Sheʹlah, and Sheʹlah himself became father to Eʹber.
-19 And to Eʹber two sons were born. The name of the one was Peʹleg,* because in his days the earth* was divided; and the name of his brother was Jokʹtan.
+17 The sons of Shem were Eʹlam and Asʹshur and Ar·pachʹshad and Lud and Aʹram, And Uz and Hul and Geʹther and Mash.
+18 As for Ar·pachʹshad, he became father to Sheʹlah, and Sheʹlah himself became father to Eʹber.
+19 And to Eʹber two sons were born. The name of the one was Peʹleg, because in his days the earth was divided; and the name of his brother was Jokʹtan.
 20 As for Jokʹtan, he became father to Al·moʹdad and Sheʹleph and Ha·zar·maʹveth and Jeʹrah
 21 and Ha·doʹram and Uʹzal and Dikʹlah
-22 and Oʹbal* and A·bimʹa·el and Sheʹba
+22 and Oʹbal and A·bimʹa·el and Sheʹba
 23 and Oʹphir and Havʹi·lah and Joʹbab; all these were the sons of Jokʹtan.
 24 Shem, Ar·pachʹshad, Sheʹlah,
 25 Eʹber, Peʹleg, Reʹu,
 26 Seʹrug, Naʹhor, Teʹrah,
+
+This should be a mix of English with Hebrew and Greek.
+
+"True devotion requires ἀγάπη—a selfless, steadfast אַהֲבָה that endures beyond circumstance."
+
+The following should be mix of right aligned English and RTL Hebrew.
+
+אָדָ֥ם שֵׁ֖ת אֱנֽוֹשׁ׃
+Adam, Seth, Enosh;
+קֵינָ֥ן מַהֲלַלְאֵ֖ל יָֽרֶד׃
+Kenan, Mahalalel, Jared;
+חֲנ֥וֹךְ מְתוּשֶׁ֖לַח לָֽמֶךְ׃
+Enoch, Methuselah, Lamech;
+נֹ֥חַ שֵׁ֖ם חָ֥ם וָיָֽפֶת׃ {ס}
+Noah, Shem, Ham, and Japheth.
+בְּנֵ֣י יֶ֔פֶת גֹּ֣מֶר וּמָג֔וֹג וּמָדַ֖י וְיָוָ֣ן וְתֻבָ֑ל וּמֶ֖שֶׁךְ וְתִירָֽס׃ {ס}
+The sons of Japheth: Gomer, Magog, Madai, Javan, Tubal, Meshech, and Tiras
