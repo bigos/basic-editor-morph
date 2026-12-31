@@ -654,7 +654,7 @@
             (%note-morph-damage host m)))
     (setf (%on-save-hook morph)
           (lambda (m buf)
-            (basic-editor-morph-app::%save-buffer-to-host
+            (%save-buffer-to-host
              m buf
              :on-complete (lambda (path)
                             (%sync-window-title host)
@@ -664,7 +664,7 @@
                             path))))
     (setf (%on-open-hook morph)
           (lambda (m buf)
-            (basic-editor-morph-app::%open-file-into-editor
+            (%open-file-into-editor
              m buf
              (lambda (path)
                (%invalidate-editor-layout m)
