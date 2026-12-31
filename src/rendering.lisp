@@ -53,7 +53,7 @@
       (cairo:fill-path)
 
       (when (mc:active-cairo-context)
-        (cairo:select-font-face "Ubuntu Mono" :normal :normal)
+        (cairo:select-font-face "DejaVu Sans Mono" :normal :normal)
         (cairo:set-font-size font-size))
 
       ;; Gutter background (drawn before the body clip so it is not clipped out)

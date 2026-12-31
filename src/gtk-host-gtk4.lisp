@@ -323,7 +323,7 @@
          (message-area (gtk4:make-drawing-area))
          (message-morph (make-instance 'bm:label-morph
                                        :contents prompt
-                                       :font '(:family "Ubuntu Mono" :size 15 :color "black")
+                                       :font '(:family "DejaVu Sans Mono" :size 15 :color "black")
                                        :color nil
                                        :extent (make-instance 'bm:extent :x 360 :y 40)))
          (label-id (%register-gtk4-dialog-label message-morph))
