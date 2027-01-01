@@ -641,36 +641,30 @@
     (gtk4:window-present dialog)))
 
 (defun %install-morph-hooks (host morph)
-  (let ((prev-save (%on-save-hook morph))
-        (prev-open (%on-open-hook morph)))
-    (setf (editor-morph-host-ops morph) (%make-gtk4-host-ops host morph))
-    (setf (%on-change-hook morph)
-          (lambda (m _buf)
-            (declare (ignore _buf))
-            (%note-morph-damage host m)))
-    (setf (%on-cursor-move-hook morph)
-          (lambda (m _buf)
-            (declare (ignore _buf))
-            (%note-morph-damage host m)))
-    (setf (%on-save-hook morph)
-          (lambda (m buf)
-            (%save-buffer-to-host
-             m buf
-             :on-complete (lambda (path)
-                            (%sync-window-title host)
-                            (when (functionp prev-save)
-                              (funcall prev-save m buf))
-                            path))))
-    (setf (%on-open-hook morph)
-          (lambda (m buf)
-            (%open-file-into-editor
-             m buf
-             (lambda (path)
-               (%invalidate-editor-layout m)
-               (%note-morph-damage host m)
-               (when (functionp prev-open)
-                 (funcall prev-open m buf))
-               path))))))
+  (setf (editor-morph-host-ops morph) (%make-gtk4-host-ops host morph))
+  (setf (%on-change-hook morph)
+        (lambda (m _buf)
+          (declare (ignore _buf))
+          (%note-morph-damage host m)))
+  (setf (%on-cursor-move-hook morph)
+        (lambda (m _buf)
+          (declare (ignore _buf))
+          (%note-morph-damage host m)))
+  (setf (%on-save-hook morph)
+        (lambda (m buf)
+          (%save-buffer-to-host
+           m buf
+           :on-complete (lambda (path)
+                          (declare (ignore path))
+                          (%sync-window-title host)))))
+  (setf (%on-open-hook morph)
+        (lambda (m buf)
+          (%open-file-into-editor
+           m buf
+           (lambda (path)
+             (declare (ignore path))
+             (%invalidate-editor-layout m)
+             (%note-morph-damage host m))))))
 
 (defun run-gtk4-editor-shell (morph)
   "Create and run the standalone GTK4/Cairo editor window for MORPH."
