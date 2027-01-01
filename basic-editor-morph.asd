@@ -37,10 +37,7 @@
                (:file "scroll-tests")
                (:file "snapshot-tests"))
   :perform (test-op (op c)
-             (unless (uiop:symbol-call :fiveam :run!
-                                       (uiop:find-symbol*
-                                        :basic-editor-morph-suite
-                                        :basic-editor-morph-test))
+             (unless (uiop:symbol-call :basic-editor-morph-test :run-suite)
                (error "basic-editor-morph tests failed"))))
 
 (defsystem "basic-editor-morph/app"
