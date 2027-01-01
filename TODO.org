@@ -1,79 +1,57 @@
-#+TITLE: basic-editor-morph — Pixel-Scroll Migration (first-col -> first-px) #+TODO: TODO IN-PROGRESS BLOCKED | DONE #+STARTUP: overview
+#+TITLE: basic-editor-morph — Pixel-Scroll Migration (first-col -> first-px)
+#+TODO: TODO IN-PROGRESS BLOCKED | DONE
+#+STARTUP: overview
 
 * Migration
 
-Goal & Context Migrate horizontal scrolling in =basic-editor-morph= from column-based =first-col= to pixel-based =first-px= so =:trim= mode works cleanly with variable-width glyphs and future PangoCairo/BiDi runs (Hebrew + English mixed lines).
+** Goal & Context
+Migrate horizontal scrolling in =basic-editor-morph= from column-based =first-col= to pixel-based =first-px= so =:trim= mode works cleanly with variable-width glyphs and future PangoCairo/BiDi runs (Hebrew + English mixed lines).
 
 Note: This task only covers horizontal scrolling plumbing. It does NOT by itself fix missing Hebrew glyphs (which require PangoCairo shaping and font fallback).
 
-Preconditions (Completed)
+** Preconditions (Completed)
+- [X] =packages.lisp= unused file-I/O exports removed
+- [X] =buffer.lisp= =%push-undo-coalescing= dead code cleaned up
+- [X] =rendering.lisp= scrollbar/submorph sync restored in =bm:render= (Option 2)
+- [X] =main.lisp= internal file-I/O calls qualified with =basic-editor-morph::=
+- [X] =gtk-host-gtk4.lisp= duplicate =prev-open=/=prev-save= hook chaining removed
+- [X] Baseline test suites passing (645/645 checks across 4 systems)
 
-[X] =packages.lisp= unused file-I/O exports removed
+* Migration Checklist
 
-[X] =buffer.lisp= =%push-undo-coalescing= dead code cleaned up
-
-[X] =rendering.lisp= scrollbar/submorph sync restored in =bm:render= (Option 2)
-
-[X] =main.lisp= internal file-I/O calls qualified with =basic-editor-morph::=
-
-[X] =gtk-host-gtk4.lisp= duplicate =prev-open=/=prev-save= hook chaining removed
-
-[X] Baseline test suites passing (645/645 checks across 4 systems)
-
-Migration Checklist ** TODO 1. Morph slots & accessors (=src/editor-morph.lisp=)
-
-[ ] Replace or pair =first-col= with =first-px= (decide whether to keep =first-col= as a temporary read/write shim computed via =char-w=).
-
-[ ] Update default value (=0=) and clamping helpers (=%clamp-scroll-offsets=).
-
-[ ] Check =packages.lisp= to see if =editor-morph-first-col= is exported.
+** TODO 1. Morph slots & accessors (=src/editor-morph.lisp=)
+- [ ] Replace or pair =first-col= with =first-px= (decide whether to keep =first-col= as a temporary read/write shim computed via =char-w=).
+- [ ] Update default value (=0=) and clamping helpers (=%clamp-scroll-offsets=).
+- [ ] Check =packages.lisp= to see if =editor-morph-first-col= is exported.
 
 ** TODO 2. Viewport metrics & horizontal bounds (=src/layout.lisp= / metrics helpers)
-
-[ ] Compute =max-first-px= from the widest visible/logical line in pixels rather than character column count.
-
-[ ] Keep =:wrap= mode pinned to =first-px = 0=.
-
-[ ] Update =%editor-visible-bounds= (or equivalent) to return pixel bounds.
+- [ ] Compute =max-first-px= from the widest visible/logical line in pixels rather than character column count.
+- [ ] Keep =:wrap= mode pinned to =first-px = 0=.
+- [ ] Update =%editor-visible-bounds= (or equivalent) to return pixel bounds.
 
 ** TODO 3. Rendering (=src/rendering.lisp=)
-
-[ ] Read =first-px= instead of =first-col= in =render-editor-content=.
-
-[ ] Offset text drawing, selection highlight, and caret horizontally by =- first-px= (inside the existing body clip rect).
-
-[ ] Ensure =bm:render= keeps =%sync-scrollbars-from-editor= and =bm:layout-submorphs= intact.
-
-[ ] Verify =editor-snapshot-png= still matches GTK4 output.
+- [ ] Read =first-px= instead of =first-col= in =render-editor-content=.
+- [ ] Offset text drawing, selection highlight, and caret horizontally by =- first-px= (inside the existing body clip rect).
+- [ ] Ensure =bm:render= keeps =%sync-scrollbars-from-editor= and =bm:layout-submorphs= intact.
+- [ ] Verify =editor-snapshot-png= still matches GTK4 output.
 
 ** TODO 4. Events & hit-testing (=src/events.lisp=)
-
-[ ] Update =editor-handle-scroll= to step horizontally in pixels (e.g., =eff-dx * char-w * 6= or a fixed pixel step).
-
-[ ] Update =%morph-point-to-pos= to add =first-px= instead of multiplying =first-col= by =char-w=.
-
-[ ] Verify =editor-handle-resize= clamps =first-px= cleanly after resize.
+- [ ] Update =editor-handle-scroll= to step horizontally in pixels (e.g., =eff-dx * char-w * 6= or a fixed pixel step).
+- [ ] Update =%morph-point-to-pos= to add =first-px= instead of multiplying =first-col= by =char-w=.
+- [ ] Verify =editor-handle-resize= clamps =first-px= cleanly after resize.
 
 ** TODO 5. Scrollbar synchronization (=src/editor-morph.lisp= / =src/rendering.lisp=)
-
-[ ] Map =hbar= range and thumb position to =[0, max-first-px]=.
-
-[ ] Confirm =hbar= drag callbacks update =first-px= and damage the morph.
+- [ ] Map =hbar= range and thumb position to =[0, max-first-px]=.
+- [ ] Confirm =hbar= drag callbacks update =first-px= and damage the morph.
 
 ** TODO 6. Tests
+- [ ] Update any scroll/trim assertions that read or write =first-col=.
+- [ ] Verify all 4 suites pass (645+ checks).
+- [ ] Manual GTK4 check on =few-pages-with-long-lines.txt= in =:trim= and =:wrap=.
 
-[ ] Update any scroll/trim assertions that read or write =first-col=.
+* Risks & Notes
+- Main risk: callers or tests referencing =editor-morph-first-col= directly.
+- Keeping a thin =first-col= shim during the transition makes the diff easier to bisect, then remove it once tests are green.
 
-[ ] Verify all 4 suites pass (645+ checks).
-
-[ ] Manual GTK4 check on =few-pages-with-long-lines.txt= in =:trim= and =:wrap=.
-
-Risks & Notes
-
-Main risk: callers or tests referencing =editor-morph-first-col= directly.
-
-Keeping a thin =first-col= shim during the transition makes the diff easier to bisect, then remove it once tests are green.
-
-Next Phase (After Pixel-Scroll)
-
+* Next Phase (After Pixel-Scroll)
 Wire minimal PangoCairo CFFI bindings for line shaping, font fallback (Hebrew/niqqud), and BiDi caret/selection geometry.
