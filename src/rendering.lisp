@@ -176,6 +176,8 @@
                     (bm:drag-offset hbar) 0)))))))
 
 (defmethod bm:render ((morph basic-editor-morph))
+  (%sync-scrollbars-from-editor morph)
+  (bm:layout-submorphs morph)
   (render-editor-content morph))
 
 (defun editor-snapshot-png (morph png-path &key (width 600) (height 320))
