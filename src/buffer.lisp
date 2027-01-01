@@ -154,23 +154,12 @@
                           (%buffer-coalescing-p buffer)
                           (eql start (%buffer-last-insert-pos buffer)))))
     (when (and coalescable (buffer-undo-stack buffer))
-      ;; Replace the most recent undo snapshot with the current state before
-      ;; this character, keeping the original pre-run snapshot at the bottom.
-      (let* ((current (pop (buffer-undo-stack buffer)))
-             (updated (list :rope (getf current :rope)
-                            :cursor-pos (getf current :cursor-pos)
-                            :goal-col (getf current :goal-col)
-                            :selection-anchor (getf current :selection-anchor)
-                            :modified-p (getf current :modified-p))))
-        (declare (ignore updated))
-        ;; Actually, to coalesce we just want to NOT push a new snapshot and
-        ;; instead advance the coalescing position. The original pre-run snapshot
-        ;; remains at the top of the stack.
-        (push current (buffer-undo-stack buffer))
-        (setf (%buffer-last-insert-pos buffer) (1+ start)
-              (%buffer-coalescing-p buffer) t)
-        (setf (buffer-redo-stack buffer) '())
-        (return-from %push-undo-coalescing nil)))
+      ;; Keep the original pre-run snapshot at the top of the stack and
+      ;; advance the coalescing cursor position.
+      (setf (%buffer-last-insert-pos buffer) (1+ start)
+            (%buffer-coalescing-p buffer) t
+            (buffer-redo-stack buffer) '())
+      (return-from %push-undo-coalescing nil))
     ;; Not coalescable: push a fresh snapshot and reset tracking.
     (%push-undo buffer)
     (setf (%buffer-coalescing-p buffer) (and (eql start end)
