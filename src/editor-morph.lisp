@@ -5,9 +5,9 @@
 and child scrollbar-morph callbacks.")
 
 (defclass/std basic-editor-morph (bm:pluggable-scroll-pane)
-  ((buffer :std (make-editor-buffer) :accessor editor-morph-buffer)
-   (host-ops :std (make-headless-editor-host-ops) :accessor editor-morph-host-ops)
-   (search-state :std (make-editor-search-state) :accessor editor-morph-search)
+  ((buffer :std nil :accessor editor-morph-buffer)
+   (host-ops :std nil :accessor editor-morph-host-ops)
+   (search-state :std nil :accessor editor-morph-search)
    (wrap-mode :std :wrap :accessor editor-morph-wrap-mode)
    (wrap-column :std 80 :accessor editor-morph-wrap-column)
    (first-line :std 0 :type integer :accessor editor-morph-first-line)
