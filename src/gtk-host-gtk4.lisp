@@ -658,8 +658,7 @@
              m buf
              :on-complete (lambda (path)
                             (%sync-window-title host)
-                            (when (and (functionp prev-save)
-                                       (not (eq prev-save (%on-save-hook morph))))
+                            (when (functionp prev-save)
                               (funcall prev-save m buf))
                             path))))
     (setf (%on-open-hook morph)
@@ -669,8 +668,7 @@
              (lambda (path)
                (%invalidate-editor-layout m)
                (%note-morph-damage host m)
-               (when (and (functionp prev-open)
-                          (not (eq prev-open (%on-open-hook morph))))
+               (when (functionp prev-open)
                  (funcall prev-open m buf))
                path))))))
 
