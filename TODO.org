@@ -7,7 +7,16 @@
 ** Goal & Context
 For pango try to use gir https://github.com/gtk-rs/gir-files/blob/main/Pango-1.0.gir or similar
 and https://github.com/andy128k/cl-gobject-introspection
+#+begin_src lisp
+(ql:quickload :cl-gobject-introspection)
 
+(defparameter *pango* (gir:require-namespace "Pango" "1.0"))
+
+;; Constants / enums / constructors follow the same nget + invoke conventions:
+(gir:nget *pango* "SCALE")
+(gir:nget *pango* "WrapMode" :word)
+
+#+end_src
 
 Migrate horizontal scrolling in =basic-editor-morph= from column-based =first-col= to pixel-based =first-px= so =:trim= mode works cleanly with variable-width glyphs and future PangoCairo/BiDi runs (Hebrew + English mixed lines).
 
