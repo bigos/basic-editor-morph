@@ -5,7 +5,7 @@
 * Migration
 
 ** Goal & Context
-For pango try to use gir https://github.com/gtk-rs/gir-files/blob/main/Pango-1.0.gir
+For pango try to use gir https://github.com/gtk-rs/gir-files/blob/main/Pango-1.0.gir or similar
 and https://github.com/andy128k/cl-gobject-introspection
 
 
