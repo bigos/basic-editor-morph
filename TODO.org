@@ -5,6 +5,10 @@
 * Migration
 
 ** Goal & Context
+For pango try to use gir https://github.com/gtk-rs/gir-files/blob/main/Pango-1.0.gir
+and https://github.com/andy128k/cl-gobject-introspection
+
+
 Migrate horizontal scrolling in =basic-editor-morph= from column-based =first-col= to pixel-based =first-px= so =:trim= mode works cleanly with variable-width glyphs and future PangoCairo/BiDi runs (Hebrew + English mixed lines).
 
 Note: This task only covers horizontal scrolling plumbing. It does NOT by itself fix missing Hebrew glyphs (which require PangoCairo shaping and font fallback).
